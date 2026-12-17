@@ -1,187 +1,253 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>shotcast — drone shoot planner</title>
-<meta name="description" content="Plan a drone shoot: forecast wind at height, sun angle and camera/ND estimate for the DJI Mini 5 Pro.">
-<meta name="theme-color" content="#0f2a3d">
+<meta name="description" content="Plan a drone shoot: forecast wind at height, sun angle and a camera/ND estimate for DJI drones. Planning aid only.">
+<meta name="theme-color" content="#F5F2EB">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="shotcast">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <style>
-:root{
-  --bg:#f4f6f8; --card:#fff; --ink:#14202b; --muted:#5b6b78; --line:#dde3e8;
-  --accent:#0f6fa8; --ok:#1d7a3e; --warn:#9a6200; --bad:#b3261e;
-  --ok-bg:#e6f4ea; --warn-bg:#fff4dc; --bad-bg:#fde8e6; --sel:#e3f0fa;
-  --radius:12px;
+/* Fonts bundled with the app (SIL OFL, licences in fonts/): no third-party font requests. */
+@font-face{font-family:'Inter';src:url(fonts/Inter-400.woff) format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:'Inter';src:url(fonts/Inter-600.woff) format('woff');font-weight:600;font-display:swap}
+@font-face{font-family:'Inter';src:url(fonts/Inter-700.woff) format('woff');font-weight:700;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url(fonts/JetBrainsMono-500.woff) format('woff');font-weight:500;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url(fonts/JetBrainsMono-600.woff) format('woff');font-weight:600;font-display:swap}
+@font-face{font-family:'Montserrat';src:url(fonts/Montserrat-700.woff) format('woff');font-weight:700;font-display:swap}
+
+/* Leewise / TripCast tokens (design system tokens.json, 15 Dec 2026) */
+:root,[data-theme="light"]{
+  --bg:#F5F2EB; --card:#FDFAF5; --card-muted:#EFECE4; --border:#E4DDD3; --border-strong:#D5CCC0;
+  --ink:#111416; --title:#111416; --body:#42484D; --subtle:#646C73;
+  --teal:#07667E; --sage:#3D8C82; --navy:#052D41; --teak:#D49D6A; --terracotta:#CE7B66; --terracotta-text:#B0533E;
+  --on-teal:#FFFFFF; --radar-grid:rgba(7,102,126,.12);
+  --st0:#3D8C82; --st1:#D49D6A; --st2:#CE7B66;
+  --st0-bg:rgba(61,140,130,.16); --st1-bg:rgba(212,157,106,.22); --st2-bg:rgba(206,123,102,.20);
+  --shadow:0 16px 36px -10px rgba(17,20,22,.08),0 0 0 1px #E4DDD3;
+  --shadow-button:0 4px 14px rgba(7,102,126,.25);
 }
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#0d1419; --card:#162129; --ink:#e7edf2; --muted:#9aabb8; --line:#2a3944;
-    --accent:#5fb3e6; --ok:#6fcf8c; --warn:#f2b84b; --bad:#ff8a80;
-    --ok-bg:#183326; --warn-bg:#3a2d12; --bad-bg:#3d1d1b; --sel:#1d3343;
-  }
+[data-theme="dark"]{
+  --bg:#111416; --card:#181C1E; --card-muted:#1F2427; --border:#2A3135; --border-strong:#384247;
+  --ink:#F5F2EB; --title:#FFFFFF; --body:#D2DCE3; --subtle:#9EABB5;
+  --teal:#5EB8B0; --sage:#79C7BA; --navy:#153344; --teak:#E0A36B; --terracotta:#D47864; --terracotta-text:#D47864;
+  --on-teal:#052D41; --radar-grid:rgba(94,184,176,.18);
+  --st0:#79C7BA; --st1:#E0A36B; --st2:#D47864;
+  --st0-bg:rgba(121,199,186,.16); --st1-bg:rgba(224,163,107,.18); --st2-bg:rgba(212,120,100,.20);
+  --shadow:0 24px 48px -12px rgba(0,0,0,.65),0 0 0 1px #2A3135;
+  --shadow-button:0 4px 14px rgba(94,184,176,.25);
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);
-  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  -webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--body);
+  font:400 13.5px/1.5 'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-text-size-adjust:100%;
+  transition:background-color .25s ease,color .25s ease}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-main{max-width:760px;margin:0 auto;padding:12px 12px 40px}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:4px 2px 10px}
-h1{font-size:22px;margin:0;letter-spacing:-.3px}
-h1 span{color:var(--accent)}
-.drone{color:var(--muted);font-size:13px}
-h2{font-size:16px;margin:0 0 8px}
-h3{font-size:14px;margin:12px 0 6px;color:var(--muted);font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:0 0 12px}
+main{max-width:760px;margin:0 auto;padding:16px 12px 40px}
+.disp{font-family:'Century Gothic','Montserrat','Tw Cen MT',sans-serif;font-weight:700;text-transform:uppercase}
+.mono,.num,.coords{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.ico{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* header */
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 14px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--title)}
+.brand .ico{width:28px;height:28px;color:var(--teal)}
+.brand b{font-size:20px;letter-spacing:.06em;display:block;line-height:1.1}
+.brand small{display:block;font:700 10.5px/1.3 'Century Gothic','Montserrat',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;background:var(--card-muted);border-radius:999px;padding:3px;gap:2px}
+.pill button{background:transparent;color:var(--subtle);border:0;border-radius:999px;min-height:30px;padding:4px 10px;
+  font:700 11.5px/1 'Century Gothic','Montserrat',sans-serif;letter-spacing:.08em;text-transform:uppercase;box-shadow:none;cursor:pointer}
+.pill button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dronebar{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.dronebar label{font:700 10.5px/1.3 'Century Gothic','Montserrat',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)}
+.dronebar select{flex:1 1 auto}
+
+/* cards */
+.card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:16px 20px;margin:0 0 16px}
+.kick{display:flex;align-items:center;gap:8px;color:var(--teal);font:700 11px/1.4 'Century Gothic','Montserrat',sans-serif;letter-spacing:.18em;text-transform:uppercase;margin:0 0 4px}
+h2{font:700 20px/1.3 'Century Gothic','Montserrat',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--title);margin:0 0 10px}
+h3{font:700 10.5px/1.3 'Century Gothic','Montserrat',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle);margin:16px 0 6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 button,select,input{font:inherit;color:inherit}
-button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px 12px;min-height:40px;cursor:pointer}
-button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
-button:disabled{opacity:.5;cursor:default}
-button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-select,input[type=text]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}
+button{background:var(--teal);color:var(--on-teal);border:0;border-radius:10px;padding:9px 14px;min-height:40px;cursor:pointer;
+  font:700 11.5px/1.2 'Century Gothic','Montserrat',sans-serif;letter-spacing:.08em;text-transform:uppercase;box-shadow:var(--shadow-button);
+  transition:filter .2s ease,transform .2s ease}
+button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+button.ghost{background:transparent;color:var(--teal);box-shadow:inset 0 0 0 1px var(--border-strong)}
+button:disabled{opacity:.5;cursor:default;transform:none}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+select,input[type=text]{background:var(--card);color:var(--ink);border:1px solid var(--border-strong);border-radius:10px;padding:8px 10px;min-height:40px}
 input[type=text]{flex:1 1 180px;min-width:0}
-a{color:var(--accent)}
-.muted{color:var(--muted)}
-.small{font-size:13px}
-.coords{font-variant-numeric:tabular-nums}
+a{color:var(--teal)}
+.muted{color:var(--subtle)}
+.small{font-size:12.5px}
 
 /* map */
-#map{position:relative;height:270px;border-radius:10px;overflow:hidden;background:#cfd8dc;touch-action:none;user-select:none;-webkit-user-select:none;margin:10px 0 6px;cursor:grab}
+#map{position:relative;height:270px;border-radius:16px;overflow:hidden;background:var(--card-muted);touch-action:none;user-select:none;-webkit-user-select:none;margin:12px 0 8px;cursor:grab}
 #map.dragging{cursor:grabbing}
+[data-theme="dark"] #tiles{filter:brightness(.82) contrast(1.05) saturate(.8)}
 #tiles{position:absolute;inset:0}
 #tiles img{position:absolute;width:256px;height:256px;max-width:none;-webkit-user-drag:none;pointer-events:none}
-#marker{position:absolute;width:22px;height:22px;margin:-22px 0 0 -11px;pointer-events:none}
+#marker{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;color:var(--teal)}
 #marker svg{display:block}
 .mapbtns{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2}
-.mapbtns button{width:40px;height:40px;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:20px;line-height:1}
-.attr{position:absolute;right:0;bottom:0;font-size:11px;background:rgba(255,255,255,.85);color:#222;padding:1px 5px;border-top-left-radius:6px;z-index:2}
-.attr a{color:#0b5c8c}
-.maphint{position:absolute;left:8px;bottom:6px;font-size:12px;background:rgba(0,0,0,.55);color:#fff;padding:2px 6px;border-radius:6px;z-index:2;pointer-events:none}
+.mapbtns button{width:40px;height:40px;padding:0;background:var(--card);color:var(--ink);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
+.mapbtns .ico{width:18px;height:18px}
+.attr{position:absolute;right:0;bottom:0;font-size:11px;background:rgba(253,250,245,.9);color:#111416;padding:1px 6px;border-top-left-radius:8px;z-index:2}
+.attr a{color:#07667E}
+.maphint{position:absolute;left:8px;bottom:6px;font-size:12px;background:rgba(5,45,65,.82);color:#F5F2EB;padding:2px 8px;border-radius:999px;z-index:2;pointer-events:none}
 
-/* status */
-#status{font-size:13px;color:var(--muted);margin:6px 0 0}
-#status.warn{color:var(--warn)}
-#status.bad{color:var(--bad)}
-.errorbox{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px;margin:8px 0;font-size:14px}
-.errorbox button{margin-top:6px}
+/* status and errors */
+#status{font-size:12.5px;color:var(--subtle);margin:6px 0 0}
+#status.warn{color:var(--ink)}
+#status.warn::before{content:'▲ ';color:var(--st1)}
+.errorbox{background:var(--st2-bg);color:var(--ink);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13.5px}
+.errorbox::before{content:'■ ';color:var(--terracotta)}
+.errorbox button{margin-top:8px}
 
 /* days */
-.days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
-.day{flex:0 0 auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px;text-align:left;min-width:92px}
-.day[aria-pressed=true]{border-color:var(--accent);background:var(--sel)}
-.day b{display:block;font-size:14px}
-.day small{display:block;font-size:12px;color:var(--muted)}
+.days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.day{flex:0 0 auto;background:var(--card-muted);color:var(--ink);box-shadow:none;border-radius:12px;padding:8px 12px;text-align:left;min-width:100px;text-transform:none;letter-spacing:0;font:400 12.5px/1.3 'Inter',sans-serif}
+.day:hover{transform:none}
+.day[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.day b{display:block;font:700 11.5px/1.3 'Century Gothic','Montserrat',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.day small{display:block;font-size:12px;opacity:.8}
 
 /* hours */
-.hours{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.hours th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:4px 5px;border-bottom:1px solid var(--line)}
-.hours td{padding:6px 5px;border-bottom:1px solid var(--line);font-size:14px;white-space:nowrap}
+.hours{width:100%;border-collapse:collapse}
+.hours th{font:700 10.5px/1.3 'Century Gothic','Montserrat',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle);text-align:left;padding:6px 5px;border-bottom:1px solid var(--border-strong)}
+.hours td{padding:7px 5px;border-bottom:1px solid var(--border);font-size:13.5px;white-space:nowrap;color:var(--ink)}
+.hours td.num{font-size:13px}
 .hours tr.h{cursor:pointer}
-.hours tr.h:hover td{background:var(--sel)}
-.hours tr.h[aria-selected=true] td{background:var(--sel);font-weight:600}
+.hours tr.h:hover td{background:var(--card-muted)}
+.hours tr.h[aria-selected=true] td{background:var(--card-muted);font-weight:600}
+.hours tr.h[aria-selected=true] td:first-child{box-shadow:inset 3px 0 0 var(--teal)}
 .hours tr.past td{opacity:.55}
 .num{text-align:right}
-.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:12.5px;font-weight:600}
-.l0{background:var(--ok-bg);color:var(--ok)}
-.l1{background:var(--warn-bg);color:var(--warn)}
-.l2{background:var(--bad-bg);color:var(--bad)}
-.lx{background:var(--line);color:var(--muted)}
-.phase{display:block;font-size:11.5px;color:var(--muted);font-weight:400}
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.badge i{font-style:normal}
+.l0{background:var(--st0-bg)} .l0 i{color:var(--st0)}
+.l1{background:var(--st1-bg)} .l1 i{color:var(--st1)}
+.l2{background:var(--st2-bg)} .l2 i{color:var(--st2)}
+.lx{background:var(--card-muted)} .lx i{color:var(--subtle)}
+.phase{display:block;font-size:11.5px;color:var(--subtle);font-weight:400}
 .scroll{overflow-x:auto}
 
 /* detail */
-.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-variant-numeric:tabular-nums}
-.kv dt{color:var(--muted)}
-.kv dd{margin:0}
-ul.reasons{margin:6px 0 0;padding-left:18px}
-.note{font-size:13px;color:var(--muted);margin:6px 0 0}
-.est{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--warn);border:1px solid var(--warn);border-radius:5px;padding:0 4px;margin-left:6px;vertical-align:1px}
-.suntimes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
-.suntimes div{border:1px solid var(--line);border-radius:10px;padding:6px 8px}
-.suntimes b{display:block;font-variant-numeric:tabular-nums}
-.suntimes span{font-size:12px;color:var(--muted)}
-details summary{cursor:pointer;font-weight:600}
-footer{font-size:12.5px;color:var(--muted)}
-footer li{margin:3px 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}
+.kv dt{color:var(--subtle)}
+.kv dd{margin:0;color:var(--ink)}
+ul.reasons{margin:6px 0 0;padding-left:18px;color:var(--ink)}
+.note{font-size:12.5px;color:var(--subtle);margin:8px 0 0}
+.est{display:inline-block;font:700 10.5px/1.4 'Century Gothic','Montserrat',sans-serif;letter-spacing:.12em;color:var(--ink);box-shadow:inset 0 0 0 1px var(--teak);border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:1px;text-transform:uppercase}
+.suntimes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.suntimes div{background:var(--card-muted);border-radius:12px;padding:8px 10px}
+.suntimes b{display:block;font:600 15px/1.4 'JetBrains Mono',monospace;color:var(--ink)}
+.suntimes span{font-size:12px;color:var(--subtle)}
+footer{font-size:12.5px;color:var(--subtle)}
+footer li{margin:4px 0}
+.guide ol,.guide ul{margin:4px 0 0;padding-left:20px;color:var(--ink)}
+.guide li{margin:5px 0}
+.win{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center}
+.win .mono{color:var(--ink);white-space:nowrap}
+.ph{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600}
+.ph-golden{background:var(--teak);color:#111416}
+.ph-blue{background:#052D41;color:#F5F2EB}
+[data-theme="dark"] .ph-blue{background:#2F5D78}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
 <body>
+<!-- monoline icons, 24 px grid, 1.75 px stroke -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-drone" viewBox="0 0 24 24"><rect x="9" y="10" width="6" height="4" rx="1.5"/><path d="M9.5 10.5 6 7.5M14.5 10.5 18 7.5M9.5 13.5 6 16.5M14.5 13.5 18 16.5"/><ellipse cx="5.5" cy="7" rx="3.5" ry="1.2"/><ellipse cx="18.5" cy="7" rx="3.5" ry="1.2"/><ellipse cx="5.5" cy="17" rx="3.5" ry="1.2"/><ellipse cx="18.5" cy="17" rx="3.5" ry="1.2"/></symbol>
+  <symbol id="i-reticle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h8"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 6v2M5.6 9.6l1.4 1.4M18.4 9.6 17 11M3 21h18"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-2.5h5L16 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+</svg>
 <main>
   <header>
-    <h1>shot<span>cast</span></h1>
-    <div class="drone">DJI Mini 5 Pro · standard battery</div>
+    <div class="brand"><svg class="ico"><use href="#i-drone"/></svg><div><b class="disp">shotcast</b><small data-t="tagline"></small></div></div>
+    <div class="controls">
+      <div class="pill" id="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button><button type="button" data-lang="uk">УК</button><button type="button" data-lang="ru">РУ</button>
+      </div>
+      <div class="pill" id="theme" role="group" aria-label="Theme">
+        <button type="button" data-th="light" data-t="day"></button><button type="button" data-th="dark" data-t="night"></button>
+      </div>
+    </div>
   </header>
+  <div class="dronebar"><label for="drone-sel" data-t="drone"></label><select id="drone-sel"></select></div>
 
   <section class="card" aria-labelledby="where-h">
-    <h2 id="where-h">Where</h2>
+    <div class="kick"><svg class="ico"><use href="#i-reticle"/></svg><span data-t="whereK"></span></div>
+    <h2 id="where-h" data-t="whereT"></h2>
     <div class="row">
-      <button id="btn-locate" type="button">Use my location</button>
-      <button id="btn-reload" type="button" class="ghost">Refresh forecast</button>
+      <button id="btn-locate" type="button" data-t="locate"></button>
+      <button id="btn-reload" type="button" class="ghost" data-t="refresh"></button>
     </div>
-    <div id="map" role="application" aria-label="Map. Tap to choose the shoot point. Drag to move, pinch or use the buttons to zoom.">
+    <div id="map" role="application">
       <div id="tiles"></div>
-      <div id="marker" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 21s-7-7.2-7-12a7 7 0 1 1 14 0c0 4.8-7 12-7 12z" fill="#d93025" stroke="#fff" stroke-width="1.5"/><circle cx="11" cy="9" r="2.6" fill="#fff"/></svg></div>
+      <div id="marker" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="13" cy="13" r="3" fill="currentColor"/><circle cx="13" cy="13" r="11.5" fill="none" stroke="#FDFAF5" stroke-width="1.5"/></svg></div>
       <div class="mapbtns">
-        <button type="button" id="z-in" aria-label="Zoom in">+</button>
-        <button type="button" id="z-out" aria-label="Zoom out">&minus;</button>
-        <button type="button" id="z-pt" aria-label="Centre the map on the shoot point">&#8982;</button>
+        <button type="button" id="z-in"><svg class="ico"><use href="#i-plus"/></svg></button>
+        <button type="button" id="z-out"><svg class="ico"><use href="#i-minus"/></svg></button>
+        <button type="button" id="z-pt"><svg class="ico"><use href="#i-reticle"/></svg></button>
       </div>
-      <div class="maphint">Tap to choose the point</div>
-      <div class="attr">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
+      <div class="maphint" data-t="mapHint"></div>
+      <div class="attr">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
     </div>
     <form id="coord-form" class="row" autocomplete="off">
-      <label class="sr" for="coord-in">Latitude, longitude</label>
+      <label class="sr" for="coord-in" data-t="coordLabel"></label>
       <input id="coord-in" type="text" inputmode="text" placeholder="49.718, 19.603" class="coords">
-      <button type="submit" class="ghost">Go</button>
+      <button type="submit" class="ghost" data-t="go"></button>
     </form>
     <p id="status" role="status" aria-live="polite"></p>
     <div id="errors"></div>
   </section>
 
   <section class="card" aria-labelledby="when-h">
-    <h2 id="when-h">When</h2>
-    <div id="days" class="days" role="group" aria-label="Day"></div>
-    <div class="row small" style="justify-content:space-between;margin:4px 0 6px">
-      <label><input type="checkbox" id="show-night"> Show night hours</label>
-      <span class="muted">Times are local to the point</span>
+    <div class="kick"><svg class="ico"><use href="#i-clock"/></svg><span data-t="whenK"></span></div>
+    <h2 id="when-h" data-t="whenT"></h2>
+    <div id="days" class="days" role="group"></div>
+    <div class="row small" style="justify-content:space-between;margin:6px 0 8px">
+      <label><input type="checkbox" id="show-night"> <span data-t="showNight"></span></label>
+      <span class="muted" data-t="localTimes"></span>
     </div>
     <div class="scroll"><table class="hours" id="hours"></table></div>
-    <p class="note">Wind = the stronger of 80 m and 120 m; gust at 10 m; both in m/s. The verdict checks them against the 12 m/s limit, plus temperature, precipitation, visibility and darkness. Tap an hour for details.</p>
+    <p class="note" id="hours-note"></p>
+    <p class="note" id="phase-legend"></p>
   </section>
 
   <section class="card" id="detail" aria-live="polite"></section>
-
   <section class="card" id="sun" aria-labelledby="sun-h"></section>
+  <section class="card guide" id="guide" aria-labelledby="guide-h"></section>
 
   <section class="card" aria-labelledby="rem-h">
-    <h2 id="rem-h">Before you fly</h2>
-    <ul class="small" style="margin:0;padding-left:18px">
-      <li>Poland: check the zones and do the <a href="https://www.pansa.pl/dronetower/" target="_blank" rel="noopener">DroneTower</a> check-in (PANSA) before every flight.</li>
-      <li>EU: a camera drone needs an operator registration, with the operator number on the drone.</li>
-      <li>Poland: liability insurance is required from 250 g take-off mass (since 13 Nov 2025; <a href="https://www.drohnen.de/99176/flying-drone-poland-rules-en/" target="_blank" rel="noopener">drohnen.de summary</a>, not checked against the law text). DJI lists the Mini 5 Pro at 249.9 g &plusmn; 4 g; filters and accessories add weight.</li>
-      <li>Use only the standard battery in Europe (the Plus battery is not sold in Europe). Plan about 21 min per battery (DJI typical flight time); cold and wind shorten it.</li>
-      <li>This is a planning aid, not navigation and not an airspace check.</li>
+    <div class="kick"><svg class="ico"><use href="#i-check"/></svg><span data-t="beforeK"></span></div>
+    <h2 id="rem-h" data-t="beforeT"></h2>
+    <ul class="small" style="margin:0;padding-left:18px;color:var(--ink)">
+      <li id="b-zones"></li><li id="b-reg"></li><li id="b-ins"></li><li id="b-batt"></li><li id="b-aid"></li>
     </ul>
   </section>
 
   <footer class="card">
-    <h2>Sources and choices</h2>
+    <div class="kick"><svg class="ico"><use href="#i-book"/></svg><span data-t="srcK"></span></div>
+    <h2 data-t="srcT"></h2>
     <ul style="margin:0;padding-left:18px">
-      <li>Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. shotcast converts units and adds its own assessment. Heights are above the model's ground; ridges and valleys differ.</li>
-      <li>Drone limits: <a href="https://www.dji.com/gr/mini-5-pro/specs" target="_blank" rel="noopener">DJI Mini 5 Pro specs</a> (max wind speed resistance 12 m/s; operating temperature &minus;10 to 40 &deg;C; 1-inch 50 MP sensor, 24 mm, f/1.8; video ISO from 100; photo shutter to 1/8000 s; 249.9 g). Typical flight time 21 min: <a href="https://www.dji.com/se/mobile/support/product/mini-5-pro" target="_blank" rel="noopener">DJI support page</a>. Not waterproof: <a href="https://www.dji.com/my/mini-5-pro/faq" target="_blank" rel="noopener">DJI FAQ</a>.</li>
-      <li>Map: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</li>
-      <li>Sun position and times are computed on the phone (works offline), about &plusmn;2 min.</li>
-      <li>Product choices (not from DJI): Caution from 2/3 of the wind limit (8 m/s); No-fly at any precipitation (&ge; 0.1 mm/h); Caution at &ge; 50% chance of precipitation, visibility under 1 km, or sun more than 6&deg; below the horizon. Golden hour = sun &minus;4&deg; to +6&deg;, blue hour = &minus;6&deg; to &minus;4&deg; (common photo definitions).</li>
-      <li>Exposure estimate: forecast sunlight (W/m&sup2;) &times; 110 lm/W &rarr; lux; EV100 = log2(lux / 2.5) (incident-light constant 250). Shutter = about 2&times; frame rate. Treat ND advice as a starting point and check the histogram.</li>
+      <li id="s-weather"></li><li id="s-drone"></li><li id="s-map"></li><li id="s-sun"></li><li id="s-choices"></li><li id="s-expo"></li><li id="s-fonts"></li>
     </ul>
     <p class="small" id="ver"></p>
   </footer>
@@ -189,25 +255,29 @@ footer li{margin:3px 0}
 
 <script>
 'use strict';
-const APP_VERSION = '2026-12-15.1';
+const APP_VERSION = '2026-12-16.3';
 
-/* ---------- drone and rules ---------- */
-const DRONE = {
-  maxWind: 12,          // m/s, DJI spec "max wind speed resistance"
-  tMin: -10, tMax: 40,  // °C, DJI spec operating temperature
-  N: 1.8,               // fixed aperture, DJI spec
-  photoMinT: 1/8000,    // s, DJI spec
-  isoDlogMax: 3200, isoVideoMax: 12800
+/* ---------- drones: values from DJI's official spec pages, checked 15 Dec 2026 ---------- */
+const DRONES = {
+  mini5pro: {name: 'DJI Mini 5 Pro', maxWind: 12, tMin: -10, tMax: 40, N: 1.8, sensor: '1″ CMOS, 50 MP',
+    isoVideoMax: 12800, isoDlogMax: 3200, photoMinT: 1/8000, fps: [24,25,30,48,50,60],
+    weight: '249.9 g ± 4 g', flight: {typ: 21, max: 36}, plusEU: false, src: 'https://www.dji.com/gr/mini-5-pro/specs'},
+  mini4pro: {name: 'DJI Mini 4 Pro', maxWind: 10.7, tMin: -10, tMax: 40, N: 1.7, sensor: '1/1.3″ CMOS, 48 MP',
+    isoVideoMax: 6400, isoDlogMax: 1600, photoMinT: 1/8000, fps: [24,25,30,48,50,60],
+    weight: '< 249 g', flight: {max: 34, hover: 30}, plusEU: false, src: 'https://www.dji.com/gr/mini-4-pro/specs'},
+  mini3: {name: 'DJI Mini 3', maxWind: 10.7, tMin: -10, tMax: 40, N: 1.7, sensor: '1/1.3″ CMOS, 48 MP',
+    isoVideoMax: 3200, isoDlogMax: null, photoMinT: 1/8000, fps: [24,25,30],
+    weight: '248 g', flight: {max: 38}, plusEU: null, src: 'https://www.dji.com/gr/mini-3/specs'},
+  air3s: {name: 'DJI Air 3S', wide: true, maxWind: 12, tMin: -10, tMax: 40, N: 1.8, sensor: '1″ CMOS, 50 MP',
+    isoVideoMax: 12800, isoDlogMax: 3200, photoMinT: 1/8000, fps: [24,25,30,48,50,60],
+    weight: '724 g', flight: {max: 45, hover: 41}, plusEU: null, src: 'https://www.dji.com/gr/air-3s/specs'}
 };
-const RULES = { // product choices, listed in the footer
-  cautionWind: DRONE.maxWind * 2 / 3,
-  precipNoFly: 0.1, precipProbCaution: 50, visCaution: 1000, darkAlt: -6
-};
-const SHUTTER = {24:50, 25:50, 30:60, 48:100, 50:100, 60:120}; // denominator, ≈ 2× frame rate
-const EFFICACY = 110;   // lm/W, daylight, estimate
-const INCIDENT_C = 250; // incident-light meter constant
+let DRONE = DRONES.mini5pro;
+const RULES = { get cautionWind() { return DRONE.maxWind * 2 / 3; }, precipNoFly: 0.1, precipProbCaution: 50, visCaution: 1000, darkAlt: -6 };
+const SHUTTER = {24:50, 25:50, 30:60, 48:100, 50:100, 60:120};
+const EFFICACY = 110, INCIDENT_C = 250;
 const DEFAULT_POINT = {lat: 49.718, lon: 19.603};
-const LS = {point: 'shotcast.point', fc: 'shotcast.forecast', fps: 'shotcast.fps', view: 'shotcast.view', night: 'shotcast.night'};
+const LS = {point:'shotcast.point', fc:'shotcast.forecast', fps:'shotcast.fps', view:'shotcast.view', night:'shotcast.night', drone:'shotcast.drone', lang:'shotcast.lang', theme:'shotcast.theme'};
 const HOURLY = ['temperature_2m','precipitation','precipitation_probability','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','visibility','wind_speed_10m','wind_speed_80m','wind_speed_120m','wind_direction_10m','wind_direction_80m','wind_direction_120m','wind_gusts_10m','shortwave_radiation'];
 
 /* ---------- helpers ---------- */
@@ -215,38 +285,302 @@ const $ = id => document.getElementById(id);
 const RAD = Math.PI / 180;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isNum = v => typeof v === 'number' && isFinite(v);
-const f0 = v => isNum(v) ? Math.round(v).toString() : '–';
-const f1 = v => isNum(v) ? (Math.round(v * 10) / 10).toFixed(1) : '–';
-const minus = s => s.replace(/^-/, '−');
+const f0 = v => isNum(v) ? minus(Math.round(v).toString()) : '–';
+const f1 = v => isNum(v) ? minus((Math.round(v * 10) / 10).toFixed(1)) : '–';
+function minus(s) { return String(s).replace(/^-/, '−'); }
 const load = k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { console.error('[shotcast] storage read', k, e); return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.error('[shotcast] storage write', k, e); } };
 const COMPASS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const compass = deg => isNum(deg) ? COMPASS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16] : '–';
 const kmh = ms => isNum(ms) ? Math.round(ms * 3.6) : null;
+const M = s => '<span class="mono">' + s + '</span>';
+
+/* ---------- text in three languages (same facts, same order) ---------- */
+const DJI_LINK = '<a href="https://www.pansa.pl/dronetower/" target="_blank" rel="noopener">DroneTower</a>';
+const INS_LINK = t => '<a href="https://www.drohnen.de/99176/flying-drone-poland-rules-en/" target="_blank" rel="noopener">' + t + '</a>';
+const OM_LINK = '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>';
+const CC_LINK = '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>';
+const OSM_LINK = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const TX = {
+ en: {
+  locale: 'en-GB', tagline: 'Drone shoot planner', day: 'Day', night: 'Night', drone: 'Drone', wide: 'wide camera',
+  whereK: 'Where', whereT: 'Shoot point', locate: 'Use my location', locating: 'Locating…', refresh: 'Refresh forecast', go: 'Go',
+  mapHint: 'Tap to choose the point', mapAria: 'Map. Tap to choose the shoot point. Drag to move, pinch or use the buttons to zoom.',
+  zin: 'Zoom in', zout: 'Zoom out', zpt: 'Centre the map on the shoot point', coordLabel: 'Latitude, longitude',
+  whenK: 'When', whenT: 'Day and hour', dayGroup: 'Day', showNight: 'Show night hours', localTimes: 'Times are local to the point',
+  today: 'Today', lightOk: n => n + ' light h within limits',
+  th: ['Time', 'Verdict', 'Wind', 'Gust', '°C', 'Cloud'],
+  noFc: 'No forecast for this point.', connect: 'Connect to load one.', noDaylight: 'No daylight hours in the forecast for this day. Turn on night hours to see them.',
+  hoursNote: (n, m, c) => `Wind = the stronger of 80 m and 120 m; gust at 10 m; both in m/s. The verdict checks them against the ${n} limit of ${m} m/s (caution from ${c} m/s), plus temperature, precipitation, visibility and darkness. Tap an hour for details.`,
+  legend: '<b>Golden</b> hour: sun from 6° above to 4° below the horizon, warm soft light. <b>Blue</b> hour: sun 4–6° below the horizon, deep blue twilight. More in “How to shoot”.',
+  phase: {Day: 'Day', Golden: 'Golden', Blue: 'Blue', Night: 'Night'},
+  words: ['Within limits', 'Caution', 'No-fly'], noData: 'No data',
+  lab80: 'at 80–120 m', lab10: 'at 10 m',
+  rNoUpper: 'No wind forecast at 80/120 m for this hour; the 10 m wind is used.', rNoWind: 'No wind data for this hour.',
+  rWindOver: (w, l, m) => `Wind ${w} m/s ${l} is over the ${m} m/s limit.`, rWindNear: (w, l, m) => `Wind ${w} m/s ${l} is close to the ${m} m/s limit.`,
+  rGustOver: (g, m) => `Gusts ${g} m/s (10 m) are over the ${m} m/s limit.`, rGustNear: (g, m) => `Gusts ${g} m/s (10 m) are close to the ${m} m/s limit.`,
+  rTemp: (t, a, b) => `Temperature ${t} °C is outside the ${a} to ${b} °C operating range.`, rNoTemp: 'No temperature data.',
+  rPrecip: p => `Precipitation ${p} mm/h; the drone is not waterproof.`, rPprob: p => `${p}% chance of precipitation; the drone is not waterproof.`,
+  rVis: v => `Visibility ${v} km; keeping the drone in sight is hard.`, rDark: 'Dark: the sun is more than 6° below the horizon.',
+  allOk: 'Wind, gusts, temperature and precipitation are within the limits.',
+  selK: 'Selected hour', pickHour: 'Choose a point with a forecast and tap an hour.',
+  wind: 'Wind', gusts10: 'Gusts 10 m', nodata: 'no data', from: 'from',
+  gustNote: (m, n) => `Gusts are forecast only at 10 m; at 80–120 m they are usually stronger. Limit: ${m} m/s (DJI, ${n}).`,
+  weather: 'Weather', temp: 'Temperature', cold: 'cold: keep batteries warm; flight time drops', precip: 'Precipitation', chance: 'chance',
+  cloud: 'Cloud', low: 'low', mid: 'mid', high: 'high', vis: 'Visibility',
+  sun: 'Sun', elev: 'Elevation', dir: 'Direction', shadows: 'Shadows', shadowX: '× object height',
+  camera: 'Camera', estimate: 'estimate', fps: 'Frame rate', light: 'Light', video: 'Video', photo: 'Photo',
+  tooBright: s => 'ISO 100 → about ' + s + ' stops too bright →', or: 'or', noND: 'no ND', isoAbout: 'ISO about',
+  snowNote: 'Over snow or bright water, protect the highlights: try one ND step stronger. Check the histogram in DJI Fly.',
+  noGhi: 'No sunlight forecast for this hour.', sunBelow: 'Sun below the horizon: forecast sunlight is about zero, so no ND. Expect high ISO; check noise.', little: 'Very little light forecast; no ND.',
+  photoFast: 'faster than 1/8000 s needed; use an ND or the highlights may clip',
+  isoMax: m => ` (above ${m}, this drone’s video maximum: too dark for the 2× shutter)`, isoLog: (l, m) => ` (above ${l}: D-Log M maximum; Normal goes to ${m})`,
+  sunK: 'Sun', sunOn: d => 'Sun on ' + d, blueAm: 'Blue hour, morning', goldAm: 'Golden hour, morning', sunrise: 'Sunrise', highest: 'Highest',
+  sunset: 'Sunset', goldPm: 'Golden hour, evening', bluePm: 'Blue hour, evening', daylight: 'Daylight', hmin: (h, m) => h + ' h ' + m + ' min',
+  lowSun: 'The sun stays below 6° all day: golden light all day.', computed: tz => 'Computed on the phone for the selected point; times in ' + tz + '.',
+  point: 'Point', loading: 'Loading forecast…', fetched: a => 'Forecast: Open-Meteo, fetched ' + a + ' ago', grid: 'model grid point',
+  old: 'Old forecast: refresh before you go.', noFcYet: 'No forecast for this point yet.', offline: 'Offline.', uMin: 'min', uH: 'h', uDays: 'days',
+  eOffline: 'You are offline. ', eLoad: 'Could not load the forecast. ', eSaved: 'Showing the saved forecast for this point.', eNoSaved: 'No saved forecast for this point.',
+  retry: 'Try again', eWrong: 'Something went wrong: ', eDraw: 'Could not draw the page: ', eRange: 'Coordinates out of range.',
+  eNoGeo: 'This browser has no location service. Tap the map instead.', eDenied: 'Location permission denied. Allow it in Settings, or tap the map.',
+  eGeo: m => 'Could not get your location (' + m + '). Tap the map instead.', eFmt: 'Type coordinates like 49.718, 19.603',
+  beforeK: 'Before you fly', beforeT: 'Checks',
+  bZones: 'Poland: check the zones and do the ' + DJI_LINK + ' check-in (PANSA) before every flight.',
+  bReg: 'EU: a camera drone needs an operator registration, with the operator number on the drone.',
+  bIns: (n, w) => 'Poland: liability insurance is required from 250 g take-off mass (since 13 Nov 2025; ' + INS_LINK('drohnen.de summary') + ', not checked against the law text). DJI lists the ' + n + ' at ' + w + '; filters and accessories add weight.',
+  batt: f => 'Battery (DJI): ' + [f.typ && 'typical flight ' + f.typ + ' min', f.max && 'max flight ' + f.max + ' min', f.hover && 'max hover ' + f.hover + ' min'].filter(Boolean).join(', ') + ', standard battery.',
+  plusEU: 'The Plus battery is not sold in Europe.', battReal: 'Real flights are shorter; cold and wind shorten them more.',
+  bAid: 'Planning aid only: not navigation and not an airspace check. Verify with the local aviation authority before flight.',
+  srcK: 'Sources', srcT: 'Sources and choices',
+  sWeather: 'Weather: data by ' + OM_LINK + ', licensed ' + CC_LINK + '. shotcast converts units and adds its own assessment. Heights are above the model’s ground; ridges and valleys differ.',
+  sDrone: (d, s) => 'Drone limits: <a href="' + d.src + '" target="_blank" rel="noopener">' + d.name + ' specs (DJI)</a>, checked 15 Dec 2026: max wind speed resistance ' + d.maxWind + ' m/s; operating temperature ' + minus(String(d.tMin)) + ' to ' + d.tMax + ' °C; ' + s + ', f/' + d.N + ' fixed; video ISO 100–' + d.isoVideoMax + (d.isoDlogMax ? ' (D-Log M to ' + d.isoDlogMax + ')' : '') + '; 4K ' + d.fps.join('/') + ' fps; ' + d.weight + '. DJI lists no water-resistance rating.',
+  sMap: 'Map: © ' + OSM_LINK + ' contributors.', sSun: 'Sun position and times: computed on the phone (works offline), about ±2 min.',
+  sChoices: 'Product choices (not from DJI): Caution from 2/3 of the drone’s wind limit; No-fly at any precipitation (≥ 0.1 mm/h); Caution at ≥ 50% chance of precipitation, visibility under 1 km, or sun more than 6° below the horizon. Golden hour = sun −4° to +6°, blue hour = −6° to −4° (common photo definitions).',
+  sExpo: 'Exposure estimate: forecast sunlight (W/m²) × 110 lm/W → lux; EV100 = log2(lux / 2.5) (incident-light constant 250). Shutter about 2× frame rate. A starting point: check the histogram.',
+  sFonts: 'Fonts: Inter, JetBrains Mono, Montserrat (SIL Open Font License), bundled with the app.',
+  ver: v => 'shotcast ' + v + ' · planning aid only',
+  g: {
+   k: 'How to shoot', winH: d => 'Best windows · ' + d, noWin: 'No forecast for this day.', none: 'no hours in the forecast',
+   golden: 'Golden', blue: 'Blue', am: 'morning', pm: 'evening',
+   setH: t => 'Camera settings in DJI Fly · ' + t, setNo: 'Pick an hour in the table above.',
+   set: (x, d, fps) => [
+     x.ok && x.nd ? 'Fit the ND filter before take-off: <b>' + x.nd + '</b>' + (x.alt.length ? ' (or ' + x.alt.join(' / ') + ')' : '') + '. Without it the frame is about ' + f1(x.stops) + ' stops too bright.' : 'No ND filter needed (little light).',
+     'Exposure: switch from <b>Auto</b> to manual (<b>Pro</b>) so brightness does not jump during the flight.',
+     'Frame rate: <b>' + fps + ' fps</b> (25 is the European standard; 50/60 if you will slow it down).',
+     'Shutter: <b>1/' + SHUTTER[fps] + ' s</b> — the “2× frame rate” rule keeps motion natural, not choppy.',
+     'Aperture: <b>f/' + d.N + '</b> — fixed on this drone, nothing to change.',
+     'ISO: <b>' + (x.ok && !x.nd ? x.iso : 100) + '</b>' + (x.ok && !x.nd && x.iso > 100 ? ' (dark: more noise)' : '') + '.',
+     'White balance: fixed instead of Auto so colour does not drift: sun ≈ 5500–5600 K, overcast ≈ 6500 K (typical values).',
+     'Colour: <b>Normal</b> if you won’t edit' + (d.isoDlogMax ? '; <b>D-Log M</b> only if you will colour-grade (ISO up to ' + d.isoDlogMax + ')' : '') + '.',
+     'Check the histogram: the right edge must not hit the wall. If it does, use a stronger ND; over snow or water start one step stronger.',
+     'Photos: ISO 100, f/' + d.N + ', shutter ' + (x.ok ? x.photo : 'by the camera') + '. Photos don’t need an ND.'],
+   est: 'Estimate from the forecast sunlight; judge by the histogram on site.',
+   whenH: 'When to shoot',
+   when: ['Fly only in hours marked <b>Within limits</b>. In <b>Caution</b> hours fly lower, closer and shorter. <b>No-fly</b>: stay on the ground.',
+     'Landscape, forest, relief: golden hour with the sun to the <b>side</b> of the frame gives the most depth.',
+     'Silhouettes and backlight: point the camera <b>towards the sun</b> while it is low. The sun direction is in the hour details.',
+     'Overcast: even, soft light without harsh shadows — good for snow, detail and people.',
+     'Summer midday light is harsh; prefer morning and evening.'],
+   whatH: 'Golden and blue hour',
+   what: ['<b>Golden hour</b>: the sun is low, from 6° above to 4° below the horizon. Warm, soft light and long shadows make hills, forest and snow look three-dimensional.',
+     '<b>Blue hour</b>: the sun is 4–6° below the horizon (before sunrise or after sunset). Deep blue sky, little light, road and town lights on. Video needs higher ISO; the window is short, 15–20 min.',
+     'These are common photo conventions, not a standard. In a Polish winter the sun reaches only 15–17° even at noon, so soft light lasts most of the day.']
+  }
+ },
+ uk: {
+  locale: 'uk-UA', tagline: 'Планувальник зйомки з дрона', day: 'День', night: 'Ніч', drone: 'Дрон', wide: 'ширококутна камера',
+  whereK: 'Де', whereT: 'Точка зйомки', locate: 'Моє місце', locating: 'Шукаю…', refresh: 'Оновити прогноз', go: 'Перейти',
+  mapHint: 'Торкніться, щоб вибрати точку', mapAria: 'Карта. Торкніться, щоб вибрати точку зйомки. Тягніть, щоб посунути; зводьте пальці або кнопками змінюйте масштаб.',
+  zin: 'Збільшити', zout: 'Зменшити', zpt: 'Центрувати карту на точці зйомки', coordLabel: 'Широта, довгота',
+  whenK: 'Коли', whenT: 'День і година', dayGroup: 'День', showNight: 'Показати нічні години', localTimes: 'Час — місцевий для точки',
+  today: 'Сьогодні', lightOk: n => 'Світлих годин у межах: ' + n,
+  th: ['Час', 'Висновок', 'Вітер', 'Порив', '°C', 'Хмари'],
+  noFc: 'Немає прогнозу для цієї точки.', connect: 'Підключіться до мережі, щоб завантажити.', noDaylight: 'У прогнозі на цей день немає світлих годин. Увімкніть нічні години, щоб їх побачити.',
+  hoursNote: (n, m, c) => `Вітер — більший із 80 і 120 м; порив — на 10 м; обидва в m/s. Висновок порівнює їх із лімітом ${n} — ${m} m/s (обережно від ${c} m/s), а також температуру, опади, видимість і темряву. Торкніться години, щоб побачити деталі.`,
+  legend: '<b>Золота</b> година: сонце від 6° над горизонтом до 4° під ним, тепле м’яке світло. <b>Синя</b> година: сонце 4–6° під горизонтом, глибоко-синє небо. Більше — у розділі «Як знімати».',
+  phase: {Day: 'День', Golden: 'Золота', Blue: 'Синя', Night: 'Ніч'},
+  words: ['У межах', 'Обережно', 'Не літати'], noData: 'Немає даних',
+  lab80: 'на 80–120 м', lab10: 'на 10 м',
+  rNoUpper: 'На цю годину немає прогнозу вітру на 80/120 м; використано вітер на 10 м.', rNoWind: 'Немає даних про вітер на цю годину.',
+  rWindOver: (w, l, m) => `Вітер ${w} m/s ${l} перевищує ліміт ${m} m/s.`, rWindNear: (w, l, m) => `Вітер ${w} m/s ${l} близький до ліміту ${m} m/s.`,
+  rGustOver: (g, m) => `Пориви ${g} m/s (10 м) перевищують ліміт ${m} m/s.`, rGustNear: (g, m) => `Пориви ${g} m/s (10 м) близькі до ліміту ${m} m/s.`,
+  rTemp: (t, a, b) => `Температура ${t} °C поза робочим діапазоном від ${a} до ${b} °C.`, rNoTemp: 'Немає даних про температуру.',
+  rPrecip: p => `Опади ${p} mm/h; дрон не водозахищений.`, rPprob: p => `Ймовірність опадів ${p}%; дрон не водозахищений.`,
+  rVis: v => `Видимість ${v} km; тримати дрон у полі зору важко.`, rDark: 'Темно: сонце більш як на 6° під горизонтом.',
+  allOk: 'Вітер, пориви, температура й опади в межах лімітів.',
+  selK: 'Вибрана година', pickHour: 'Виберіть точку з прогнозом і торкніться години.',
+  wind: 'Вітер', gusts10: 'Пориви 10 м', nodata: 'немає даних', from: 'з',
+  gustNote: (m, n) => `Пориви прогнозуються лише на 10 м; на 80–120 м вони зазвичай сильніші. Ліміт: ${m} m/s (DJI, ${n}).`,
+  weather: 'Погода', temp: 'Температура', cold: 'холодно: тримайте батареї в теплі; час польоту менший', precip: 'Опади', chance: 'ймовірність',
+  cloud: 'Хмари', low: 'низькі', mid: 'середні', high: 'високі', vis: 'Видимість',
+  sun: 'Сонце', elev: 'Висота', dir: 'Напрям', shadows: 'Тіні', shadowX: '× висоти предмета',
+  camera: 'Камера', estimate: 'оцінка', fps: 'Частота кадрів', light: 'Світло', video: 'Відео', photo: 'Фото',
+  tooBright: s => 'ISO 100 → приблизно на ' + s + ' ступ. пересвічено →', or: 'або', noND: 'без ND', isoAbout: 'ISO приблизно',
+  snowNote: 'Над снігом або яскравою водою бережіть світлі ділянки: спробуйте ND на крок сильніший. Перевірте гістограму в DJI Fly.',
+  noGhi: 'Немає прогнозу сонячного світла на цю годину.', sunBelow: 'Сонце під горизонтом: прогнозоване світло майже нульове, тож ND не потрібен. Чекайте високого ISO і перевірте шум.', little: 'Прогнозують дуже мало світла; ND не потрібен.',
+  photoFast: 'потрібно швидше за 1/8000 s; поставте ND, інакше світлі ділянки «виб’є»',
+  isoMax: m => ` (більше за ${m} — відеомаксимум цього дрона: занадто темно для витримки «2×»)`, isoLog: (l, m) => ` (більше за ${l} — максимум D-Log M; у Normal до ${m})`,
+  sunK: 'Сонце', sunOn: d => 'Сонце · ' + d, blueAm: 'Синя година, ранок', goldAm: 'Золота година, ранок', sunrise: 'Схід', highest: 'Найвище',
+  sunset: 'Захід', goldPm: 'Золота година, вечір', bluePm: 'Синя година, вечір', daylight: 'Світловий день', hmin: (h, m) => h + ' h ' + m + ' min',
+  lowSun: 'Сонце весь день нижче 6°: золоте світло цілий день.', computed: tz => 'Пораховано на телефоні для вибраної точки; час — ' + tz + '.',
+  point: 'Точка', loading: 'Завантажую прогноз…', fetched: a => 'Прогноз: Open-Meteo, отримано ' + a + ' тому', grid: 'вузол сітки моделі',
+  old: 'Прогноз застарів: оновіть перед виїздом.', noFcYet: 'Для цієї точки ще немає прогнозу.', offline: 'Немає мережі.', uMin: 'min', uH: 'h', uDays: 'дн.',
+  eOffline: 'Немає мережі. ', eLoad: 'Не вдалося завантажити прогноз. ', eSaved: 'Показую збережений прогноз для цієї точки.', eNoSaved: 'Збереженого прогнозу для цієї точки немає.',
+  retry: 'Спробувати ще', eWrong: 'Щось пішло не так: ', eDraw: 'Не вдалося намалювати сторінку: ', eRange: 'Координати поза межами.',
+  eNoGeo: 'У цьому браузері немає геолокації. Торкніться карти.', eDenied: 'Доступ до геолокації заборонено. Дозвольте його в Налаштуваннях або торкніться карти.',
+  eGeo: m => 'Не вдалося визначити місце (' + m + '). Торкніться карти.', eFmt: 'Введіть координати так: 49.718, 19.603',
+  beforeK: 'Перед польотом', beforeT: 'Перевірки',
+  bZones: 'Польща: перевірте зони й зробіть check-in у ' + DJI_LINK + ' (PANSA) перед кожним польотом.',
+  bReg: 'ЄС: дрон із камерою потребує реєстрації оператора, а номер оператора має бути на дроні.',
+  bIns: (n, w) => 'Польща: страхування відповідальності обов’язкове від злітної маси 250 g (з 13 листопада 2025; ' + INS_LINK('огляд drohnen.de') + ', з текстом закону не звірено). DJI вказує для ' + n + ' масу ' + w + '; фільтри й аксесуари додають вагу.',
+  batt: f => 'Батарея (DJI): ' + [f.typ && 'типовий політ ' + f.typ + ' min', f.max && 'макс. політ ' + f.max + ' min', f.hover && 'макс. зависання ' + f.hover + ' min'].filter(Boolean).join(', ') + ', стандартна батарея.',
+  plusEU: 'Батарею Plus у Європі не продають.', battReal: 'Реальні польоти коротші; холод і вітер скорочують їх ще більше.',
+  bAid: 'Лише допомога в плануванні: не навігація і не перевірка повітряного простору. Перед польотом звіртеся з місцевим авіаційним органом.',
+  srcK: 'Джерела', srcT: 'Джерела й рішення',
+  sWeather: 'Погода: дані ' + OM_LINK + ', ліцензія ' + CC_LINK + '. shotcast перераховує одиниці й додає власну оцінку. Висоти — над рельєфом моделі; на хребтах і в долинах інакше.',
+  sDrone: (d, s) => 'Ліміти дрона: <a href="' + d.src + '" target="_blank" rel="noopener">характеристики ' + d.name + ' (DJI)</a>, звірено 15 грудня 2026: макс. стійкість до вітру ' + d.maxWind + ' m/s; робоча температура від ' + minus(String(d.tMin)) + ' до ' + d.tMax + ' °C; ' + s + ', f/' + d.N + ' фіксована; ISO відео 100–' + d.isoVideoMax + (d.isoDlogMax ? ' (D-Log M до ' + d.isoDlogMax + ')' : '') + '; 4K ' + d.fps.join('/') + ' fps; ' + d.weight + '. Класу водозахисту DJI не вказує.',
+  sMap: 'Карта: © учасники ' + OSM_LINK + '.', sSun: 'Положення сонця й час: пораховано на телефоні (працює без мережі), точність близько ±2 min.',
+  sChoices: 'Рішення продукту (не від DJI): «Обережно» від 2/3 ліміту вітру дрона; «Не літати» за будь-яких опадів (≥ 0,1 mm/h); «Обережно» при ймовірності опадів ≥ 50%, видимості менше 1 km або коли сонце більш як на 6° під горизонтом. Золота година = сонце від −4° до +6°, синя = від −6° до −4° (поширені фотовизначення).',
+  sExpo: 'Оцінка експозиції: прогнозоване сонячне світло (W/m²) × 110 lm/W → lux; EV100 = log2(lux / 2,5) (стала падаючого світла 250). Витримка — приблизно 2× частота кадрів. Це відправна точка: перевіряйте гістограму.',
+  sFonts: 'Шрифти: Inter, JetBrains Mono, Montserrat (SIL Open Font License), вбудовані в застосунок.',
+  ver: v => 'shotcast ' + v + ' · лише допомога в плануванні',
+  g: {
+   k: 'Як знімати', winH: d => 'Найкращі вікна · ' + d, noWin: 'Немає прогнозу для цього дня.', none: 'немає годин у прогнозі',
+   golden: 'Золота', blue: 'Синя', am: 'ранок', pm: 'вечір',
+   setH: t => 'Налаштування камери в DJI Fly · ' + t, setNo: 'Виберіть годину в таблиці вище.',
+   set: (x, d, fps) => [
+     x.ok && x.nd ? 'Перед зльотом поставте ND-фільтр: <b>' + x.nd + '</b>' + (x.alt.length ? ' (або ' + x.alt.join(' / ') + ')' : '') + '. Без нього кадр буде пересвічений приблизно на ' + f1(x.stops) + ' ступ.' : 'ND-фільтр не потрібен (світла мало).',
+     'Експозиція: перемкніть з <b>Auto</b> на ручну (<b>Pro</b>), щоб яскравість не стрибала під час польоту.',
+     'Частота кадрів: <b>' + fps + ' fps</b> (25 — стандарт для Європи; 50/60 — якщо будете сповільнювати).',
+     'Витримка: <b>1/' + SHUTTER[fps] + ' s</b> — правило «2× частота кадрів»: рух виглядає природно, без ривків.',
+     'Діафрагма: <b>f/' + d.N + '</b> — на цьому дроні вона фіксована, міняти нічого.',
+     'ISO: <b>' + (x.ok && !x.nd ? x.iso : 100) + '</b>' + (x.ok && !x.nd && x.iso > 100 ? ' (темно: більше шуму)' : '') + '.',
+     'Баланс білого: фіксований замість Auto, щоб колір не «плавав»: сонце ≈ 5500–5600 K, хмарно ≈ 6500 K (типові значення).',
+     'Колір: <b>Normal</b>, якщо не будете обробляти' + (d.isoDlogMax ? '; <b>D-Log M</b> — лише якщо будете робити кольорокорекцію (ISO до ' + d.isoDlogMax + ')' : '') + '.',
+     'Перевірте гістограму: правий край не має впиратися в стінку. Якщо впирається — сильніший ND; над снігом чи водою починайте на крок сильніше.',
+     'Фото: ISO 100, f/' + d.N + ', витримка ' + (x.ok ? x.photo : 'за камерою') + '. Для фото ND не потрібен.'],
+   est: 'Це оцінка за прогнозом сонячного світла; остаточно — за гістограмою на місці.',
+   whenH: 'Коли знімати',
+   when: ['Літайте лише в години зі статусом <b>У межах</b>. При <b>Обережно</b> — нижче, ближче й коротше. <b>Не літати</b> — лишайтеся на землі.',
+     'Пейзаж, ліс, рельєф: золота година, сонце <b>збоку</b> від кадру — найбільше об’єму.',
+     'Силуети й контржур: камера <b>проти сонця</b>, поки воно низько. Напрям сонця — у деталях години.',
+     'Хмарно: рівне м’яке світло без різких тіней — добре для снігу, деталей і людей.',
+     'Влітку опівдні світло жорстке; краще ранок і вечір.'],
+   whatH: 'Що таке золота і синя година',
+   what: ['<b>Золота година</b> — сонце низько: від 6° над горизонтом до 4° під ним. Світло тепле й м’яке, тіні довгі, тому гори, ліс і сніг виглядають об’ємно.',
+     '<b>Синя година</b> — сонце вже 4–6° під горизонтом (перед світанком або після заходу). Небо глибоко-синє, світла мало, вогні доріг і міст уже горять. Для відео потрібен вищий ISO; вікно коротке, 15–20 min.',
+     'Це поширені фотодомовленості, а не стандарт. Взимку в Польщі сонце навіть опівдні піднімається лише на 15–17°, тому м’яке світло триває майже весь день.']
+  }
+ },
+ ru: {
+  locale: 'ru-RU', tagline: 'Планировщик съёмки с дрона', day: 'День', night: 'Ночь', drone: 'Дрон', wide: 'широкоугольная камера',
+  whereK: 'Где', whereT: 'Точка съёмки', locate: 'Моё место', locating: 'Ищу…', refresh: 'Обновить прогноз', go: 'Перейти',
+  mapHint: 'Коснитесь, чтобы выбрать точку', mapAria: 'Карта. Коснитесь, чтобы выбрать точку съёмки. Тяните, чтобы сдвинуть; сводите пальцы или используйте кнопки для масштаба.',
+  zin: 'Приблизить', zout: 'Отдалить', zpt: 'Центрировать карту на точке съёмки', coordLabel: 'Широта, долгота',
+  whenK: 'Когда', whenT: 'День и час', dayGroup: 'День', showNight: 'Показать ночные часы', localTimes: 'Время — местное для точки',
+  today: 'Сегодня', lightOk: n => 'Светлых часов в пределах: ' + n,
+  th: ['Время', 'Вывод', 'Ветер', 'Порыв', '°C', 'Облака'],
+  noFc: 'Нет прогноза для этой точки.', connect: 'Подключитесь к сети, чтобы загрузить.', noDaylight: 'В прогнозе на этот день нет светлых часов. Включите ночные часы, чтобы их увидеть.',
+  hoursNote: (n, m, c) => `Ветер — больший из 80 и 120 м; порыв — на 10 м; оба в m/s. Вывод сравнивает их с лимитом ${n} — ${m} m/s (осторожно от ${c} m/s), а также температуру, осадки, видимость и темноту. Коснитесь часа, чтобы увидеть детали.`,
+  legend: '<b>Золотой</b> час: солнце от 6° над горизонтом до 4° под ним, тёплый мягкий свет. <b>Синий</b> час: солнце 4–6° под горизонтом, глубокое синее небо. Подробнее — в разделе «Как снимать».',
+  phase: {Day: 'День', Golden: 'Золотой', Blue: 'Синий', Night: 'Ночь'},
+  words: ['В пределах', 'Осторожно', 'Не летать'], noData: 'Нет данных',
+  lab80: 'на 80–120 м', lab10: 'на 10 м',
+  rNoUpper: 'На этот час нет прогноза ветра на 80/120 м; использован ветер на 10 м.', rNoWind: 'Нет данных о ветре на этот час.',
+  rWindOver: (w, l, m) => `Ветер ${w} m/s ${l} превышает лимит ${m} m/s.`, rWindNear: (w, l, m) => `Ветер ${w} m/s ${l} близок к лимиту ${m} m/s.`,
+  rGustOver: (g, m) => `Порывы ${g} m/s (10 м) превышают лимит ${m} m/s.`, rGustNear: (g, m) => `Порывы ${g} m/s (10 м) близки к лимиту ${m} m/s.`,
+  rTemp: (t, a, b) => `Температура ${t} °C вне рабочего диапазона от ${a} до ${b} °C.`, rNoTemp: 'Нет данных о температуре.',
+  rPrecip: p => `Осадки ${p} mm/h; дрон не защищён от воды.`, rPprob: p => `Вероятность осадков ${p}%; дрон не защищён от воды.`,
+  rVis: v => `Видимость ${v} km; держать дрон в поле зрения трудно.`, rDark: 'Темно: солнце более чем на 6° под горизонтом.',
+  allOk: 'Ветер, порывы, температура и осадки в пределах лимитов.',
+  selK: 'Выбранный час', pickHour: 'Выберите точку с прогнозом и коснитесь часа.',
+  wind: 'Ветер', gusts10: 'Порывы 10 м', nodata: 'нет данных', from: 'с',
+  gustNote: (m, n) => `Порывы прогнозируются только на 10 м; на 80–120 м они обычно сильнее. Лимит: ${m} m/s (DJI, ${n}).`,
+  weather: 'Погода', temp: 'Температура', cold: 'холодно: держите батареи в тепле; время полёта меньше', precip: 'Осадки', chance: 'вероятность',
+  cloud: 'Облака', low: 'нижние', mid: 'средние', high: 'верхние', vis: 'Видимость',
+  sun: 'Солнце', elev: 'Высота', dir: 'Направление', shadows: 'Тени', shadowX: '× высоты предмета',
+  camera: 'Камера', estimate: 'оценка', fps: 'Частота кадров', light: 'Свет', video: 'Видео', photo: 'Фото',
+  tooBright: s => 'ISO 100 → примерно на ' + s + ' ступ. пересвечено →', or: 'или', noND: 'без ND', isoAbout: 'ISO примерно',
+  snowNote: 'Над снегом или яркой водой берегите светлые участки: попробуйте ND на ступень сильнее. Проверьте гистограмму в DJI Fly.',
+  noGhi: 'Нет прогноза солнечного света на этот час.', sunBelow: 'Солнце под горизонтом: прогнозируемый свет почти нулевой, ND не нужен. Ждите высокого ISO и проверьте шум.', little: 'Прогнозируют очень мало света; ND не нужен.',
+  photoFast: 'нужна выдержка короче 1/8000 s; поставьте ND, иначе светлые участки «выбьет»',
+  isoMax: m => ` (больше ${m} — видеомаксимум этого дрона: слишком темно для выдержки «2×»)`, isoLog: (l, m) => ` (больше ${l} — максимум D-Log M; в Normal до ${m})`,
+  sunK: 'Солнце', sunOn: d => 'Солнце · ' + d, blueAm: 'Синий час, утро', goldAm: 'Золотой час, утро', sunrise: 'Восход', highest: 'Выше всего',
+  sunset: 'Закат', goldPm: 'Золотой час, вечер', bluePm: 'Синий час, вечер', daylight: 'Световой день', hmin: (h, m) => h + ' h ' + m + ' min',
+  lowSun: 'Солнце весь день ниже 6°: золотой свет весь день.', computed: tz => 'Посчитано на телефоне для выбранной точки; время — ' + tz + '.',
+  point: 'Точка', loading: 'Загружаю прогноз…', fetched: a => 'Прогноз: Open-Meteo, получен ' + a + ' назад', grid: 'узел сетки модели',
+  old: 'Прогноз устарел: обновите перед выездом.', noFcYet: 'Для этой точки ещё нет прогноза.', offline: 'Нет сети.', uMin: 'min', uH: 'h', uDays: 'дн.',
+  eOffline: 'Нет сети. ', eLoad: 'Не удалось загрузить прогноз. ', eSaved: 'Показываю сохранённый прогноз для этой точки.', eNoSaved: 'Сохранённого прогноза для этой точки нет.',
+  retry: 'Попробовать ещё', eWrong: 'Что-то пошло не так: ', eDraw: 'Не удалось нарисовать страницу: ', eRange: 'Координаты вне диапазона.',
+  eNoGeo: 'В этом браузере нет геолокации. Коснитесь карты.', eDenied: 'Доступ к геолокации запрещён. Разрешите его в Настройках или коснитесь карты.',
+  eGeo: m => 'Не удалось определить место (' + m + '). Коснитесь карты.', eFmt: 'Введите координаты так: 49.718, 19.603',
+  beforeK: 'Перед полётом', beforeT: 'Проверки',
+  bZones: 'Польша: проверьте зоны и сделайте check-in в ' + DJI_LINK + ' (PANSA) перед каждым полётом.',
+  bReg: 'ЕС: дрону с камерой нужна регистрация оператора, а номер оператора должен быть на дроне.',
+  bIns: (n, w) => 'Польша: страхование ответственности обязательно от взлётной массы 250 g (с 13 ноября 2025; ' + INS_LINK('обзор drohnen.de') + ', с текстом закона не сверено). DJI указывает для ' + n + ' массу ' + w + '; фильтры и аксессуары добавляют вес.',
+  batt: f => 'Батарея (DJI): ' + [f.typ && 'типичный полёт ' + f.typ + ' min', f.max && 'макс. полёт ' + f.max + ' min', f.hover && 'макс. зависание ' + f.hover + ' min'].filter(Boolean).join(', ') + ', стандартная батарея.',
+  plusEU: 'Батарею Plus в Европе не продают.', battReal: 'Реальные полёты короче; холод и ветер сокращают их ещё больше.',
+  bAid: 'Только помощь в планировании: не навигация и не проверка воздушного пространства. Перед полётом сверьтесь с местным авиационным органом.',
+  srcK: 'Источники', srcT: 'Источники и решения',
+  sWeather: 'Погода: данные ' + OM_LINK + ', лицензия ' + CC_LINK + '. shotcast пересчитывает единицы и добавляет собственную оценку. Высоты — над рельефом модели; на хребтах и в долинах иначе.',
+  sDrone: (d, s) => 'Лимиты дрона: <a href="' + d.src + '" target="_blank" rel="noopener">характеристики ' + d.name + ' (DJI)</a>, сверено 15 декабря 2026: макс. устойчивость к ветру ' + d.maxWind + ' m/s; рабочая температура от ' + minus(String(d.tMin)) + ' до ' + d.tMax + ' °C; ' + s + ', f/' + d.N + ' фиксированная; ISO видео 100–' + d.isoVideoMax + (d.isoDlogMax ? ' (D-Log M до ' + d.isoDlogMax + ')' : '') + '; 4K ' + d.fps.join('/') + ' fps; ' + d.weight + '. Класс водозащиты DJI не указывает.',
+  sMap: 'Карта: © участники ' + OSM_LINK + '.', sSun: 'Положение солнца и время: посчитано на телефоне (работает без сети), точность около ±2 min.',
+  sChoices: 'Решения продукта (не от DJI): «Осторожно» от 2/3 лимита ветра дрона; «Не летать» при любых осадках (≥ 0,1 mm/h); «Осторожно» при вероятности осадков ≥ 50%, видимости менее 1 km или когда солнце более чем на 6° под горизонтом. Золотой час = солнце от −4° до +6°, синий = от −6° до −4° (распространённые фотоопределения).',
+  sExpo: 'Оценка экспозиции: прогнозируемый солнечный свет (W/m²) × 110 lm/W → lux; EV100 = log2(lux / 2,5) (постоянная падающего света 250). Выдержка — примерно 2× частота кадров. Это отправная точка: проверяйте гистограмму.',
+  sFonts: 'Шрифты: Inter, JetBrains Mono, Montserrat (SIL Open Font License), встроены в приложение.',
+  ver: v => 'shotcast ' + v + ' · только помощь в планировании',
+  g: {
+   k: 'Как снимать', winH: d => 'Лучшие окна · ' + d, noWin: 'Нет прогноза на этот день.', none: 'нет часов в прогнозе',
+   golden: 'Золотой', blue: 'Синий', am: 'утро', pm: 'вечер',
+   setH: t => 'Настройки камеры в DJI Fly · ' + t, setNo: 'Выберите час в таблице выше.',
+   set: (x, d, fps) => [
+     x.ok && x.nd ? 'Перед взлётом поставьте ND-фильтр: <b>' + x.nd + '</b>' + (x.alt.length ? ' (или ' + x.alt.join(' / ') + ')' : '') + '. Без него кадр будет пересвечен примерно на ' + f1(x.stops) + ' ступ.' : 'ND-фильтр не нужен (света мало).',
+     'Экспозиция: переключите с <b>Auto</b> на ручную (<b>Pro</b>), чтобы яркость не прыгала во время полёта.',
+     'Частота кадров: <b>' + fps + ' fps</b> (25 — стандарт для Европы; 50/60 — если будете замедлять).',
+     'Выдержка: <b>1/' + SHUTTER[fps] + ' s</b> — правило «2× частота кадров»: движение выглядит естественно, без рывков.',
+     'Диафрагма: <b>f/' + d.N + '</b> — на этом дроне она фиксированная, менять нечего.',
+     'ISO: <b>' + (x.ok && !x.nd ? x.iso : 100) + '</b>' + (x.ok && !x.nd && x.iso > 100 ? ' (темно: больше шума)' : '') + '.',
+     'Баланс белого: фиксированный вместо Auto, чтобы цвет не «плавал»: солнце ≈ 5500–5600 K, облачно ≈ 6500 K (типичные значения).',
+     'Цвет: <b>Normal</b>, если не будете обрабатывать' + (d.isoDlogMax ? '; <b>D-Log M</b> — только если будете делать цветокоррекцию (ISO до ' + d.isoDlogMax + ')' : '') + '.',
+     'Проверьте гистограмму: правый край не должен упираться в стенку. Если упирается — ND сильнее; над снегом или водой начинайте на ступень сильнее.',
+     'Фото: ISO 100, f/' + d.N + ', выдержка ' + (x.ok ? x.photo : 'по камере') + '. Для фото ND не нужен.'],
+   est: 'Это оценка по прогнозу солнечного света; окончательно — по гистограмме на месте.',
+   whenH: 'Когда снимать',
+   when: ['Летайте только в часы со статусом <b>В пределах</b>. При <b>Осторожно</b> — ниже, ближе и короче. <b>Не летать</b> — оставайтесь на земле.',
+     'Пейзаж, лес, рельеф: золотой час, солнце <b>сбоку</b> от кадра — больше всего объёма.',
+     'Силуэты и контровой свет: камера <b>против солнца</b>, пока оно низко. Направление солнца — в деталях часа.',
+     'Облачно: ровный мягкий свет без резких теней — хорошо для снега, деталей и людей.',
+     'Летом в полдень свет жёсткий; лучше утро и вечер.'],
+   whatH: 'Что такое золотой и синий час',
+   what: ['<b>Золотой час</b> — солнце низко: от 6° над горизонтом до 4° под ним. Свет тёплый и мягкий, тени длинные, поэтому горы, лес и снег выглядят объёмно.',
+     '<b>Синий час</b> — солнце уже 4–6° под горизонтом (перед рассветом или после заката). Небо глубокое синее, света мало, огни дорог и городов уже горят. Для видео нужен более высокий ISO; окно короткое, 15–20 min.',
+     'Это распространённые фотодоговорённости, а не стандарт. Зимой в Польше солнце даже в полдень поднимается лишь на 15–17°, поэтому мягкий свет длится почти весь день.']
+  }
+ }
+};
+const devLang = (() => { const l = (navigator.language || 'en').slice(0, 2).toLowerCase(); return TX[l] ? l : 'en'; })();
+let L = TX.en;
 
 function showError(msg, retry) {
   const box = document.createElement('div');
-  box.className = 'errorbox';
-  box.setAttribute('role', 'alert');
-  box.textContent = msg;
+  box.className = 'errorbox'; box.setAttribute('role', 'alert'); box.textContent = msg;
   if (retry) {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = 'Try again';
+    b.type = 'button'; b.textContent = L.retry;
     b.addEventListener('click', () => { box.remove(); retry(); });
-    box.appendChild(document.createElement('br'));
-    box.appendChild(b);
+    box.appendChild(document.createElement('br')); box.appendChild(b);
   }
   $('errors').replaceChildren(box);
 }
 function clearError() { $('errors').replaceChildren(); }
-window.addEventListener('error', e => { console.error('[shotcast] error', e.error || e.message); showError('Something went wrong: ' + (e.message || 'unknown error')); });
-window.addEventListener('unhandledrejection', e => { console.error('[shotcast] unhandled', e.reason); showError('Something went wrong: ' + (e.reason && e.reason.message || e.reason)); });
+window.addEventListener('error', e => { console.error('[shotcast] error', e.error || e.message); showError(L.eWrong + (e.message || 'unknown error')); });
+window.addEventListener('unhandledrejection', e => { console.error('[shotcast] unhandled', e.reason); showError(L.eWrong + (e.reason && e.reason.message || e.reason)); });
 
 /* ---------- time zone helpers ---------- */
 const fmtCache = {};
-function fmt(tz, opts) {
-  const k = tz + JSON.stringify(opts);
-  if (!fmtCache[k]) fmtCache[k] = new Intl.DateTimeFormat('en-GB', Object.assign({timeZone: tz}, opts));
+function fmt(tz, opts, loc) {
+  const k = (loc || 'en-GB') + tz + JSON.stringify(opts);
+  if (!fmtCache[k]) fmtCache[k] = new Intl.DateTimeFormat(loc || 'en-GB', Object.assign({timeZone: tz}, opts));
   return fmtCache[k];
 }
 function dayKey(ms, tz) {
@@ -254,25 +588,24 @@ function dayKey(ms, tz) {
   return p.year + '-' + p.month + '-' + p.day;
 }
 const hm = (ms, tz) => fmt(tz, {hour:'2-digit', minute:'2-digit', hour12:false}).format(new Date(ms));
-const dayLabel = (ms, tz) => fmt(tz, {weekday:'short', day:'numeric', month:'short'}).format(new Date(ms));
+const dayLabel = (ms, tz) => fmt(tz, {weekday:'short', day:'numeric', month:'short'}, L.locale).format(new Date(ms));
 const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
 
 /* ---------- sun (standard low-precision solar formulas) ---------- */
 function sunPos(ms, lat, lon) {
-  const d = ms / 86400000 + 2440587.5 - 2451545;          // days since J2000.0
-  const M = RAD * (357.5291 + 0.98560028 * d);            // mean anomaly
-  const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
-  const L = M + C + RAD * 102.9372 + Math.PI;             // ecliptic longitude
-  const e = RAD * 23.4397;                                 // obliquity
-  const dec = Math.asin(Math.sin(e) * Math.sin(L));
-  const ra = Math.atan2(Math.sin(L) * Math.cos(e), Math.cos(L));
-  const H = RAD * (280.16 + 360.9856235 * d) + lon * RAD - ra;   // local hour angle
+  const d = ms / 86400000 + 2440587.5 - 2451545;
+  const Ma = RAD * (357.5291 + 0.98560028 * d);
+  const C = RAD * (1.9148 * Math.sin(Ma) + 0.02 * Math.sin(2 * Ma) + 0.0003 * Math.sin(3 * Ma));
+  const Lg = Ma + C + RAD * 102.9372 + Math.PI;
+  const e = RAD * 23.4397;
+  const dec = Math.asin(Math.sin(e) * Math.sin(Lg));
+  const ra = Math.atan2(Math.sin(Lg) * Math.cos(e), Math.cos(Lg));
+  const H = RAD * (280.16 + 360.9856235 * d) + lon * RAD - ra;
   const phi = lat * RAD;
   const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
   const azS = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
   return {alt: alt / RAD, az: ((azS / RAD + 180) % 360 + 360) % 360};
 }
-// Crossing times of given sun altitudes between t0 and t1 (minute scan + interpolation).
 function sunEvents(t0, t1, lat, lon) {
   const th = [-6, -4, -0.833, 6];
   const ev = {}; th.forEach(a => ev[a] = {up: null, down: null});
@@ -288,30 +621,22 @@ function sunEvents(t0, t1, lat, lon) {
   }
   return {ev, maxAlt, maxT};
 }
-function phaseOf(alt) {
-  if (alt > 6) return 'Day';
-  if (alt >= -4) return 'Golden';
-  if (alt >= -6) return 'Blue';
-  return 'Night';
-}
+function phaseOf(alt) { return alt > 6 ? 'Day' : alt >= -4 ? 'Golden' : alt >= -6 ? 'Blue' : 'Night'; }
 
 /* ---------- state ---------- */
 const state = {
   point: load(LS.point) || DEFAULT_POINT,
-  fc: load(LS.fc),       // {data, fetchedAt, lat, lon}
-  day: null, idx: null,
-  fps: load(LS.fps) || 25,
-  night: !!load(LS.night),
+  fc: load(LS.fc), day: null, idx: null,
+  fps: load(LS.fps) || 25, night: !!load(LS.night),
+  drone: DRONES[load(LS.drone)] ? load(LS.drone) : 'mini5pro',
+  lang: TX[load(LS.lang)] ? load(LS.lang) : devLang,
+  theme: ['light', 'dark'].includes(load(LS.theme)) ? load(LS.theme) : (matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
   loading: false
 };
 
 /* ---------- forecast ---------- */
 function forecastUrl(p) {
-  const q = new URLSearchParams({
-    latitude: p.lat.toFixed(4), longitude: p.lon.toFixed(4),
-    hourly: HOURLY.join(','), wind_speed_unit: 'ms',
-    timezone: 'auto', timeformat: 'unixtime', forecast_days: '10'
-  });
+  const q = new URLSearchParams({latitude: p.lat.toFixed(4), longitude: p.lon.toFixed(4), hourly: HOURLY.join(','), wind_speed_unit: 'ms', timezone: 'auto', timeformat: 'unixtime', forecast_days: '10'});
   return 'https://api.open-meteo.com/v1/forecast?' + q.toString();
 }
 const samePoint = (a, b) => a && b && Math.abs(a.lat - b.lat) < 0.005 && Math.abs(a.lon - b.lon) < 0.005;
@@ -324,28 +649,23 @@ async function loadForecast() {
     if (!r.ok) {
       let reason = '';
       try { const j = await r.json(); reason = j.reason || ''; } catch (e) { /* body not JSON */ }
-      throw new Error('Open-Meteo answered ' + r.status + (reason ? ': ' + reason : ''));
+      throw new Error('Open-Meteo ' + r.status + (reason ? ': ' + reason : ''));
     }
     const data = await r.json();
     if (!data.hourly || !Array.isArray(data.hourly.time) || !data.timezone) throw new Error('Unexpected forecast format');
-    if (seq !== fetchSeq) return; // a newer request started
+    if (seq !== fetchSeq) return;
     state.fc = {data, fetchedAt: Date.now(), lat: p.lat, lon: p.lon};
     save(LS.fc, state.fc);
     clearError();
   } catch (e) {
     if (seq !== fetchSeq) return;
     console.error('[shotcast] forecast fetch failed', e);
-    const offline = navigator.onLine === false;
-    const have = state.fc && samePoint(state.fc, p);
-    showError((offline ? 'You are offline. ' : 'Could not load the forecast. ') +
-      (have ? 'Showing the saved forecast for this point.' : 'No saved forecast for this point.') +
-      (offline ? '' : ' (' + e.message + ')'), loadForecast);
+    const offline = navigator.onLine === false, have = state.fc && samePoint(state.fc, p);
+    showError((offline ? L.eOffline : L.eLoad) + (have ? L.eSaved : L.eNoSaved) + (offline ? '' : ' (' + e.message + ')'), loadForecast);
   } finally {
     if (seq === fetchSeq) { state.loading = false; renderAll(); }
   }
 }
-
-/* Build hour objects for the current forecast (only if it belongs to the selected point). */
 function hoursData() {
   const fc = state.fc;
   if (!fc || !samePoint(fc, state.point)) return null;
@@ -355,19 +675,14 @@ function hoursData() {
   for (let i = 0; i < n; i++) {
     const t = h.time[i] * 1000;
     const ghiA = g('shortwave_radiation')[i], ghiB = g('shortwave_radiation')[i + 1];
-    // shortwave_radiation is the mean of the preceding hour; average two values to centre on the hour
     const ghi = isNum(ghiA) && isNum(ghiB) ? (ghiA + ghiB) / 2 : (isNum(ghiB) ? ghiB : ghiA);
     const sp = sunPos(t, state.point.lat, state.point.lon);
-    const o = {
-      i, t, key: dayKey(t, tz), tz,
+    const o = {i, t, key: dayKey(t, tz), tz,
       temp: g('temperature_2m')[i], precip: g('precipitation')[i], pprob: g('precipitation_probability')[i],
-      cloud: g('cloud_cover')[i], cl: g('cloud_cover_low')[i], cm: g('cloud_cover_mid')[i], ch: g('cloud_cover_high')[i],
-      vis: g('visibility')[i],
+      cloud: g('cloud_cover')[i], cl: g('cloud_cover_low')[i], cm: g('cloud_cover_mid')[i], ch: g('cloud_cover_high')[i], vis: g('visibility')[i],
       w10: g('wind_speed_10m')[i], w80: g('wind_speed_80m')[i], w120: g('wind_speed_120m')[i],
       d10: g('wind_direction_10m')[i], d80: g('wind_direction_80m')[i], d120: g('wind_direction_120m')[i],
-      g10: g('wind_gusts_10m')[i], ghi: isNum(ghi) ? ghi : null,
-      sunAlt: sp.alt, sunAz: sp.az
-    };
+      g10: g('wind_gusts_10m')[i], ghi: isNum(ghi) ? ghi : null, sunAlt: sp.alt, sunAz: sp.az};
     o.a = assess(o);
     out.push(o);
   }
@@ -375,79 +690,100 @@ function hoursData() {
 }
 
 /* ---------- assessment ---------- */
-const WORDS = ['Within limits', 'Caution', 'No-fly'];
-const ICONS = ['●', '▲', '■']; // ● ▲ ■
+const ICONS = ['●', '▲', '■'];
 function badge(level) {
-  if (level == null) return '<span class="badge lx">○ No data</span>';
-  return '<span class="badge l' + level + '">' + ICONS[level] + ' ' + WORDS[level] + '</span>';
+  if (level == null) return '<span class="badge lx"><i>○</i>' + L.noData + '</span>';
+  return '<span class="badge l' + level + '"><i>' + ICONS[level] + '</i>' + L.words[level] + '</span>';
 }
 function assess(h) {
   const reasons = []; let level = 0;
   const up = (l, msg) => { reasons.push({l, msg}); if (l > level) level = l; };
   const heights = [h.w80, h.w120].filter(isNum);
-  let wind = heights.length ? Math.max(...heights) : null, windLabel = 'at 80–120 m';
-  if (wind === null && isNum(h.w10)) { wind = h.w10; windLabel = 'at 10 m'; up(1, 'No wind forecast at 80/120 m for this hour; the 10 m wind is used.'); }
-  if (wind === null && !isNum(h.g10)) return {level: null, reasons: [{l: 1, msg: 'No wind data for this hour.'}], wind: null};
+  let wind = heights.length ? Math.max(...heights) : null, lab = L.lab80;
+  if (wind === null && isNum(h.w10)) { wind = h.w10; lab = L.lab10; up(1, L.rNoUpper); }
+  if (wind === null && !isNum(h.g10)) return {level: null, reasons: [{l: 1, msg: L.rNoWind}], wind: null};
   if (isNum(wind)) {
-    if (wind > DRONE.maxWind) up(2, `Wind ${f1(wind)} m/s ${windLabel} is over the ${DRONE.maxWind} m/s limit.`);
-    else if (wind >= RULES.cautionWind) up(1, `Wind ${f1(wind)} m/s ${windLabel} is close to the ${DRONE.maxWind} m/s limit.`);
+    if (wind > DRONE.maxWind) up(2, L.rWindOver(f1(wind), lab, DRONE.maxWind));
+    else if (wind >= RULES.cautionWind) up(1, L.rWindNear(f1(wind), lab, DRONE.maxWind));
   }
   if (isNum(h.g10)) {
-    if (h.g10 > DRONE.maxWind) up(2, `Gusts ${f1(h.g10)} m/s (10 m) are over the ${DRONE.maxWind} m/s limit.`);
-    else if (h.g10 >= RULES.cautionWind) up(1, `Gusts ${f1(h.g10)} m/s (10 m) are close to the ${DRONE.maxWind} m/s limit.`);
+    if (h.g10 > DRONE.maxWind) up(2, L.rGustOver(f1(h.g10), DRONE.maxWind));
+    else if (h.g10 >= RULES.cautionWind) up(1, L.rGustNear(f1(h.g10), DRONE.maxWind));
   }
-  if (isNum(h.temp)) {
-    if (h.temp < DRONE.tMin || h.temp > DRONE.tMax) up(2, `Temperature ${minus(f0(h.temp))} °C is outside the −10 to 40 °C operating range.`);
-  } else up(1, 'No temperature data.');
-  if (isNum(h.precip) && h.precip >= RULES.precipNoFly) up(2, `Precipitation ${f1(h.precip)} mm/h; the drone is not waterproof.`);
-  else if (isNum(h.pprob) && h.pprob >= RULES.precipProbCaution) up(1, `${f0(h.pprob)}% chance of precipitation; the drone is not waterproof.`);
-  if (isNum(h.vis) && h.vis < RULES.visCaution) up(1, `Visibility ${f1(h.vis / 1000)} km; keeping the drone in sight is hard.`);
-  if (h.sunAlt < RULES.darkAlt) up(1, 'Dark: the sun is more than 6° below the horizon.');
+  if (isNum(h.temp)) { if (h.temp < DRONE.tMin || h.temp > DRONE.tMax) up(2, L.rTemp(f0(h.temp), minus(String(DRONE.tMin)), DRONE.tMax)); }
+  else up(1, L.rNoTemp);
+  if (isNum(h.precip) && h.precip >= RULES.precipNoFly) up(2, L.rPrecip(f1(h.precip)));
+  else if (isNum(h.pprob) && h.pprob >= RULES.precipProbCaution) up(1, L.rPprob(f0(h.pprob)));
+  if (isNum(h.vis) && h.vis < RULES.visCaution) up(1, L.rVis(f1(h.vis / 1000)));
+  if (h.sunAlt < RULES.darkAlt) up(1, L.rDark);
   return {level, reasons, wind};
 }
 
 /* ---------- exposure estimate ---------- */
 function exposure(h, fps) {
-  if (!isNum(h.ghi)) return {ok: false, msg: 'No sunlight forecast for this hour.'};
-  if (h.ghi < 1) return {ok: false, msg: h.sunAlt < 0 ? 'Sun below the horizon: forecast sunlight is about zero, so no ND. Expect high ISO; check noise.' : 'Very little light forecast; no ND.'};
-  const lux = h.ghi * EFFICACY;
-  const ev = Math.log2(lux * 100 / INCIDENT_C);
-  const den = SHUTTER[fps], t = 1 / den;
-  const evSet = Math.log2(DRONE.N * DRONE.N / t);   // ISO 100
-  const stops = ev - evSet;
+  if (!isNum(h.ghi)) return {ok: false, msg: L.noGhi};
+  if (h.ghi < 1) return {ok: false, msg: h.sunAlt < 0 ? L.sunBelow : L.little};
+  const lux = h.ghi * EFFICACY, ev = Math.log2(lux * 100 / INCIDENT_C);
+  const den = SHUTTER[fps], t = 1 / den, evSet = Math.log2(DRONE.N * DRONE.N / t), stops = ev - evSet;
   const r = {ok: true, ev, lux, den, stops};
   if (stops > 0.5) {
     const n = Math.min(10, Math.max(1, Math.round(stops)));
-    r.nd = 'ND' + Math.pow(2, n); r.ndStops = n;
+    r.nd = 'ND' + Math.pow(2, n);
     r.alt = [n - 1, n + 1].filter(k => k >= 1 && k <= 10).map(k => 'ND' + Math.pow(2, k));
-  } else {
-    r.nd = null;
-    r.iso = Math.round(100 * Math.pow(2, Math.max(0, -stops)));
-  }
+  } else { r.nd = null; r.iso = Math.round(100 * Math.pow(2, Math.max(0, -stops))); }
   const tPhoto = DRONE.N * DRONE.N / Math.pow(2, ev);
-  r.photo = tPhoto < DRONE.photoMinT ? 'faster than 1/8000 s needed; use an ND or the highlights may clip' : (tPhoto >= 1 ? f1(tPhoto) + ' s' : '1/' + Math.round(1 / tPhoto) + ' s');
+  r.photo = tPhoto < DRONE.photoMinT ? L.photoFast : (tPhoto >= 1 ? f1(tPhoto) + ' s' : '1/' + Math.round(1 / tPhoto) + ' s');
   return r;
 }
+function isoNote(iso) {
+  if (iso > DRONE.isoVideoMax) return L.isoMax(DRONE.isoVideoMax);
+  if (DRONE.isoDlogMax && iso > DRONE.isoDlogMax) return L.isoLog(DRONE.isoDlogMax, DRONE.isoVideoMax);
+  return '';
+}
+const droneName = d => d.name + (d.wide ? ' (' + L.wide + ')' : '');
 
 /* ---------- rendering ---------- */
+function applyStatic() {
+  document.documentElement.lang = state.lang;
+  document.documentElement.dataset.theme = state.theme;
+  document.querySelector('meta[name="theme-color"]').content = state.theme === 'dark' ? '#111416' : '#F5F2EB';
+  document.querySelectorAll('[data-t]').forEach(n => { n.textContent = L[n.dataset.t]; });
+  document.querySelectorAll('#lang [data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
+  document.querySelectorAll('#theme [data-th]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.th === state.theme)));
+  $('map').setAttribute('aria-label', L.mapAria);
+  $('z-in').setAttribute('aria-label', L.zin); $('z-out').setAttribute('aria-label', L.zout); $('z-pt').setAttribute('aria-label', L.zpt);
+  $('days').setAttribute('aria-label', L.dayGroup);
+  const sel = $('drone-sel');
+  sel.innerHTML = Object.entries(DRONES).map(([k, d]) => '<option value="' + k + '">' + esc(droneName(d)) + '</option>').join('');
+  sel.value = state.drone;
+  $('hours-note').textContent = L.hoursNote(droneName(DRONE), DRONE.maxWind, f1(RULES.cautionWind));
+  $('phase-legend').innerHTML = L.legend;
+  $('b-zones').innerHTML = L.bZones; $('b-reg').textContent = L.bReg;
+  $('b-ins').innerHTML = L.bIns(esc(droneName(DRONE)), esc(DRONE.weight));
+  $('b-batt').textContent = L.batt(DRONE.flight) + ' ' + (DRONE.plusEU === false ? L.plusEU + ' ' : '') + L.battReal;
+  $('b-aid').textContent = L.bAid;
+  $('s-weather').innerHTML = L.sWeather; $('s-drone').innerHTML = L.sDrone(DRONE, esc(DRONE.sensor));
+  $('s-map').innerHTML = L.sMap; $('s-sun').textContent = L.sSun; $('s-choices').textContent = L.sChoices; $('s-expo').textContent = L.sExpo; $('s-fonts').textContent = L.sFonts;
+  $('ver').textContent = L.ver(APP_VERSION);
+  if (!$('btn-locate').disabled) $('btn-locate').textContent = L.locate;
+}
+
 function renderStatus() {
   const s = $('status'); s.className = '';
   const p = state.point;
-  let txt = 'Point ' + p.lat.toFixed(4) + ', ' + p.lon.toFixed(4) + '. ';
-  if (state.loading) { s.textContent = txt + 'Loading forecast…'; return; }
+  let txt = L.point + ' ' + p.lat.toFixed(4) + ', ' + p.lon.toFixed(4) + '. ';
+  if (state.loading) { s.textContent = txt + L.loading; return; }
   const fc = state.fc;
   if (fc && samePoint(fc, p)) {
     const ageMin = Math.round((Date.now() - fc.fetchedAt) / 60000);
-    const age = ageMin < 60 ? ageMin + ' min' : (ageMin < 2880 ? Math.round(ageMin / 60) + ' h' : Math.round(ageMin / 1440) + ' days');
-    txt += 'Forecast fetched ' + age + ' ago';
+    const age = ageMin < 60 ? ageMin + ' ' + L.uMin : (ageMin < 2880 ? Math.round(ageMin / 60) + ' ' + L.uH : Math.round(ageMin / 1440) + ' ' + L.uDays);
+    txt += L.fetched(age);
     const d = fc.data;
-    if (isNum(d.latitude)) txt += ' · model grid point ' + d.latitude.toFixed(2) + ', ' + d.longitude.toFixed(2) + (isNum(d.elevation) ? ', ' + Math.round(d.elevation) + ' m' : '');
+    if (isNum(d.latitude)) txt += ' · ' + L.grid + ' ' + d.latitude.toFixed(2) + ', ' + d.longitude.toFixed(2) + (isNum(d.elevation) ? ', ' + Math.round(d.elevation) + ' m' : '');
     txt += '.';
-    if (ageMin > 180) { txt += ' Old forecast: refresh before you go.'; s.className = 'warn'; }
-  } else {
-    txt += 'No forecast for this point yet.';
-  }
-  if (navigator.onLine === false) { txt += ' Offline.'; s.className = 'warn'; }
+    if (ageMin > 180) { txt += ' ' + L.old; s.className = 'warn'; }
+  } else txt += L.noFcYet;
+  if (navigator.onLine === false) { txt += ' ' + L.offline; s.className = 'warn'; }
   s.textContent = txt;
 }
 
@@ -457,127 +793,137 @@ function dayList(hd) {
     hd.hours.forEach(h => { if (!seen.has(h.key)) seen.set(h.key, h.t); });
     return {tz: hd.tz, days: [...seen].map(([key, t]) => ({key, t}))};
   }
-  // offline / no forecast: next 7 local days on the device clock
-  const tz = deviceTz(), days = [];
-  const now = new Date();
-  for (let k = 0; k < 7; k++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
-    days.push({key: dayKey(d.getTime(), tz), t: d.getTime()});
-  }
+  const tz = deviceTz(), days = [], now = new Date();
+  for (let k = 0; k < 7; k++) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k); days.push({key: dayKey(d.getTime(), tz), t: d.getTime()}); }
   return {tz, days};
 }
 
 function renderAll() {
   try {
+    L = TX[state.lang];
+    applyStatic();
     renderStatus();
     const hd = hoursData();
     const {tz, days} = dayList(hd);
     const todayKey = dayKey(Date.now(), tz);
     if (!days.some(d => d.key === state.day)) state.day = (days.find(d => d.key >= todayKey) || days[0]).key;
-
-    // days
     $('days').innerHTML = days.map(d => {
       let sub = '';
-      if (hd) {
-        const hs = hd.hours.filter(h => h.key === d.key && h.sunAlt >= RULES.darkAlt);
-        const okH = hs.filter(h => h.a.level === 0).length;
-        sub = okH + ' light h within limits';
-      }
+      if (hd) sub = L.lightOk(hd.hours.filter(h => h.key === d.key && h.sunAlt >= RULES.darkAlt && h.a.level === 0).length);
       return '<button type="button" class="day" data-day="' + d.key + '" aria-pressed="' + (d.key === state.day) + '"><b>' +
-        esc(d.key === todayKey ? 'Today' : dayLabel(d.t, tz)) + '</b><small>' + esc(sub || dayLabel(d.t, tz)) + '</small></button>';
+        esc(d.key === todayKey ? L.today : dayLabel(d.t, tz)) + '</b><small>' + esc(sub || dayLabel(d.t, tz)) + '</small></button>';
     }).join('');
-
-    renderHours(hd, todayKey);
+    renderHours(hd);
     renderDetail(hd);
-    renderSun(hd, tz, days);
+    const sun = renderSun(hd, tz, days);
+    renderGuide(hd, tz, sun);
   } catch (e) {
     console.error('[shotcast] render failed', e);
-    showError('Could not draw the page: ' + e.message, renderAll);
+    showError(L.eDraw + e.message, renderAll);
   }
 }
 
-function renderHours(hd, todayKey) {
+function renderHours(hd) {
   const tbl = $('hours');
-  if (!hd) { tbl.innerHTML = '<tr><td class="muted">No forecast for this point. ' + (navigator.onLine === false ? 'Connect to load one.' : '') + '</td></tr>'; state.idx = null; return; }
+  if (!hd) { tbl.innerHTML = '<tr><td class="muted">' + L.noFc + ' ' + (navigator.onLine === false ? L.connect : '') + '</td></tr>'; state.idx = null; return; }
   const all = hd.hours.filter(h => h.key === state.day);
   const rows = state.night ? all : all.filter(h => h.sunAlt >= -8);
   const now = Date.now();
-  if (!rows.some(h => h.i === state.idx)) {
-    const next = rows.find(h => h.t + 3600000 > now);
-    state.idx = (next || rows[0] || {}).i ?? null;
-  }
-  if (!rows.length) { tbl.innerHTML = '<tr><td class="muted">No daylight hours in the forecast for this day. Turn on night hours to see them.</td></tr>'; return; }
-  tbl.innerHTML = '<thead><tr><th>Time</th><th>Verdict</th><th class="num">Wind</th><th class="num">Gust</th><th class="num">&deg;C</th><th class="num">Cloud</th></tr></thead><tbody>' +
+  if (!rows.some(h => h.i === state.idx)) { const next = rows.find(h => h.t + 3600000 > now); state.idx = (next || rows[0] || {}).i ?? null; }
+  if (!rows.length) { tbl.innerHTML = '<tr><td class="muted">' + L.noDaylight + '</td></tr>'; return; }
+  const T = L.th;
+  tbl.innerHTML = '<thead><tr><th>' + T[0] + '</th><th>' + T[1] + '</th><th class="num">' + T[2] + '</th><th class="num">' + T[3] + '</th><th class="num">' + T[4] + '</th><th class="num">' + T[5] + '</th></tr></thead><tbody>' +
     rows.map(h => {
-      const sel = h.i === state.idx;
       const past = h.t + 3600000 <= now;
-      return '<tr class="h' + (past ? ' past' : '') + '" tabindex="0" data-i="' + h.i + '" aria-selected="' + sel + '">' +
-        '<td>' + hm(h.t, h.tz) + '<span class="phase">' + phaseOf(h.sunAlt) + '</span></td><td>' + badge(h.a.level) + '</td>' +
+      return '<tr class="h' + (past ? ' past' : '') + '" tabindex="0" data-i="' + h.i + '" aria-selected="' + (h.i === state.idx) + '">' +
+        '<td class="mono">' + hm(h.t, h.tz) + '<span class="phase">' + L.phase[phaseOf(h.sunAlt)] + '</span></td><td>' + badge(h.a.level) + '</td>' +
         '<td class="num">' + f1(h.a.wind) + '</td><td class="num">' + f1(h.g10) + '</td>' +
-        '<td class="num">' + minus(f0(h.temp)) + '</td><td class="num">' + f0(h.cloud) + '%</td></tr>';
+        '<td class="num">' + f0(h.temp) + '</td><td class="num">' + f0(h.cloud) + '%</td></tr>';
     }).join('') + '</tbody>';
 }
 
 function windRow(label, sp, dir) {
-  return '<dt>' + label + '</dt><dd>' + (isNum(sp) ? f1(sp) + ' m/s (' + kmh(sp) + ' km/h)' + (isNum(dir) ? ', from ' + compass(dir) + ' ' + f0(dir) + '&deg;' : '') : 'no data') + '</dd>';
+  return '<dt>' + label + '</dt><dd>' + (isNum(sp) ? M(f1(sp)) + ' m/s (' + M(kmh(sp)) + ' km/h)' + (isNum(dir) ? ', ' + L.from + ' ' + compass(dir) + ' ' + M(f0(dir)) + '°' : '') : L.nodata) + '</dd>';
 }
 
 function renderDetail(hd) {
   const el = $('detail');
-  if (!hd || state.idx == null) { el.innerHTML = '<h2>Selected hour</h2><p class="muted">Choose a point with a forecast and tap an hour.</p>'; return; }
-  const h = hd.hours[state.idx];
-  const x = exposure(h, state.fps);
-  const reasons = h.a.reasons.length ? '<ul class="reasons">' + h.a.reasons.map(r => '<li>' + esc(r.msg) + '</li>').join('') + '</ul>' : '<p class="note">Wind, gusts, temperature and precipitation are within the limits.</p>';
-  const shadow = h.sunAlt > 1 ? (1 / Math.tan(h.sunAlt * RAD)) : null;
-  const fpsOpts = Object.keys(SHUTTER).map(f => '<option value="' + f + '"' + (+f === +state.fps ? ' selected' : '') + '>' + f + ' fps</option>').join('');
-  let cam = '';
+  const kick = '<div class="kick"><svg class="ico"><use href="#i-wind"/></svg><span>' + L.selK + '</span></div>';
+  if (!hd || state.idx == null) { el.innerHTML = kick + '<h2>' + L.selK + '</h2><p class="muted">' + L.pickHour + '</p>'; return; }
+  const h = hd.hours[state.idx], x = exposure(h, state.fps);
+  const reasons = h.a.reasons.length ? '<ul class="reasons">' + h.a.reasons.map(r => '<li>' + esc(r.msg) + '</li>').join('') + '</ul>' : '<p class="note">' + L.allOk + '</p>';
+  const shadow = h.sunAlt > 1 ? 1 / Math.tan(h.sunAlt * RAD) : null;
+  const fpsOpts = DRONE.fps.filter(f => SHUTTER[f]).map(f => '<option value="' + f + '"' + (+f === +state.fps ? ' selected' : '') + '>' + f + ' fps</option>').join('');
+  let cam;
   if (x.ok) {
     cam = '<dl class="kv">' +
-      '<dt>Light</dt><dd>about EV ' + f1(x.ev) + ' (' + Math.round(x.lux / 1000) + ' klx)</dd>' +
-      '<dt>Video</dt><dd>1/' + x.den + ' s, f/1.8, ' + (x.nd ? 'ISO 100 &rarr; about ' + f1(x.stops) + ' stops too bright &rarr; <b>' + x.nd + '</b>' + (x.alt.length ? ' (or ' + x.alt.join(' / ') + ')' : '') : '<b>no ND</b>, ISO about ' + x.iso + (x.iso > DRONE.isoDlogMax ? ' (above 3200: D-Log M max; normal video max 12800)' : '')) + '</dd>' +
-      '<dt>Photo</dt><dd>ISO 100, f/1.8: ' + x.photo + '</dd></dl>' +
-      '<p class="note">Over snow or bright water, protect the highlights: try one ND step stronger. Check the histogram in DJI Fly.</p>';
+      '<dt>' + L.light + '</dt><dd>EV ' + M(f1(x.ev)) + ' (' + M(Math.round(x.lux / 1000)) + ' klx)</dd>' +
+      '<dt>' + L.video + '</dt><dd>' + M('1/' + x.den) + ' s, f/' + DRONE.N + ', ' + (x.nd ? L.tooBright(f1(x.stops)) + ' <b>' + x.nd + '</b>' + (x.alt.length ? ' (' + L.or + ' ' + x.alt.join(' / ') + ')' : '') : '<b>' + L.noND + '</b>, ' + L.isoAbout + ' ' + M(x.iso) + isoNote(x.iso)) + '</dd>' +
+      '<dt>' + L.photo + '</dt><dd>ISO 100, f/' + DRONE.N + ': ' + x.photo + '</dd></dl>' +
+      '<p class="note">' + L.snowNote + '</p>';
   } else cam = '<p class="note">' + esc(x.msg) + '</p>';
-
-  el.innerHTML = '<h2>' + esc(dayLabel(h.t, h.tz)) + ', ' + hm(h.t, h.tz) + ' &nbsp;' + badge(h.a.level) + '</h2>' + reasons +
-    '<h3>Wind</h3><dl class="kv">' + windRow('120 m', h.w120, h.d120) + windRow('80 m', h.w80, h.d80) + windRow('10 m', h.w10, h.d10) +
-      '<dt>Gusts 10 m</dt><dd>' + (isNum(h.g10) ? f1(h.g10) + ' m/s (' + kmh(h.g10) + ' km/h)' : 'no data') + '</dd></dl>' +
-    '<p class="note">Gusts are forecast only at 10 m; at 80–120 m they are usually stronger. Limit: 12 m/s (DJI).</p>' +
-    '<h3>Weather</h3><dl class="kv">' +
-      '<dt>Temperature</dt><dd>' + minus(f1(h.temp)) + ' &deg;C' + (isNum(h.temp) && h.temp < 5 ? ' (cold: keep batteries warm; flight time drops)' : '') + '</dd>' +
-      '<dt>Precipitation</dt><dd>' + f1(h.precip) + ' mm/h, chance ' + f0(h.pprob) + '%</dd>' +
-      '<dt>Cloud</dt><dd>' + f0(h.cloud) + '% (low ' + f0(h.cl) + ', mid ' + f0(h.cm) + ', high ' + f0(h.ch) + ')</dd>' +
-      '<dt>Visibility</dt><dd>' + (isNum(h.vis) ? f1(h.vis / 1000) + ' km' : 'no data') + '</dd></dl>' +
-    '<h3>Sun</h3><dl class="kv">' +
-      '<dt>Elevation</dt><dd>' + minus(f1(h.sunAlt)) + '&deg; (' + phaseOf(h.sunAlt) + ')</dd>' +
-      '<dt>Direction</dt><dd>' + compass(h.sunAz) + ' ' + f0(h.sunAz) + '&deg;</dd>' +
-      (shadow ? '<dt>Shadows</dt><dd>' + f1(shadow) + '&times; object height</dd>' : '') + '</dl>' +
-    '<h3>Camera <span class="est">estimate</span></h3>' +
-    '<div class="row small" style="margin-bottom:6px"><label for="fps">Frame rate</label> <select id="fps">' + fpsOpts + '</select></div>' + cam;
+  el.innerHTML = kick + '<h2>' + esc(dayLabel(h.t, h.tz)) + ', <span class="mono">' + hm(h.t, h.tz) + '</span></h2><p>' + badge(h.a.level) + '</p>' + reasons +
+    '<h3>' + L.wind + '</h3><dl class="kv">' + windRow('120 m', h.w120, h.d120) + windRow('80 m', h.w80, h.d80) + windRow('10 m', h.w10, h.d10) +
+      '<dt>' + L.gusts10 + '</dt><dd>' + (isNum(h.g10) ? M(f1(h.g10)) + ' m/s (' + M(kmh(h.g10)) + ' km/h)' : L.nodata) + '</dd></dl>' +
+    '<p class="note">' + esc(L.gustNote(DRONE.maxWind, droneName(DRONE))) + '</p>' +
+    '<h3>' + L.weather + '</h3><dl class="kv">' +
+      '<dt>' + L.temp + '</dt><dd>' + M(f1(h.temp)) + ' °C' + (isNum(h.temp) && h.temp < 5 ? ' (' + L.cold + ')' : '') + '</dd>' +
+      '<dt>' + L.precip + '</dt><dd>' + M(f1(h.precip)) + ' mm/h, ' + L.chance + ' ' + M(f0(h.pprob)) + '%</dd>' +
+      '<dt>' + L.cloud + '</dt><dd>' + M(f0(h.cloud)) + '% (' + L.low + ' ' + f0(h.cl) + ', ' + L.mid + ' ' + f0(h.cm) + ', ' + L.high + ' ' + f0(h.ch) + ')</dd>' +
+      '<dt>' + L.vis + '</dt><dd>' + (isNum(h.vis) ? M(f1(h.vis / 1000)) + ' km' : L.nodata) + '</dd></dl>' +
+    '<h3>' + L.sun + '</h3><dl class="kv">' +
+      '<dt>' + L.elev + '</dt><dd>' + M(f1(h.sunAlt)) + '° (' + L.phase[phaseOf(h.sunAlt)] + ')</dd>' +
+      '<dt>' + L.dir + '</dt><dd>' + compass(h.sunAz) + ' ' + M(f0(h.sunAz)) + '°</dd>' +
+      (shadow ? '<dt>' + L.shadows + '</dt><dd>' + M(f1(shadow)) + ' ' + L.shadowX + '</dd>' : '') + '</dl>' +
+    '<h3>' + L.camera + ' <span class="est">' + L.estimate + '</span></h3>' +
+    '<div class="row small" style="margin-bottom:8px"><label for="fps">' + L.fps + '</label> <select id="fps">' + fpsOpts + '</select></div>' + cam;
 }
 
 function renderSun(hd, tz, days) {
-  const el = $('sun');
-  const d = days.find(x => x.key === state.day);
-  if (!d) { el.innerHTML = ''; return; }
-  // local midnight of that day: first forecast hour of the day, else device midnight
+  const el = $('sun'), d = days.find(x => x.key === state.day);
+  if (!d) { el.innerHTML = ''; return null; }
   let t0 = d.t;
   if (hd) { const first = hd.hours.find(h => h.key === d.key); if (first) t0 = first.t; }
   const {ev, maxAlt, maxT} = sunEvents(t0, t0 + 24 * 3600000, state.point.lat, state.point.lon);
   const T = ms => ms == null ? '–' : hm(ms, tz);
   const range = (a, b) => (a == null || b == null) ? '–' : T(a) + '–' + T(b);
   const len = (ev[-0.833].up != null && ev[-0.833].down != null) ? Math.round((ev[-0.833].down - ev[-0.833].up) / 60000) : null;
-  el.innerHTML = '<h2 id="sun-h">Sun on ' + esc(dayLabel(d.t, tz)) + '</h2><div class="suntimes">' +
-    '<div><span>Blue hour (morning)</span><b>' + range(ev[-6].up, ev[-4].up) + '</b></div>' +
-    '<div><span>Golden hour (morning)</span><b>' + range(ev[-4].up, ev[6].up) + '</b></div>' +
-    '<div><span>Sunrise</span><b>' + T(ev[-0.833].up) + '</b></div>' +
-    '<div><span>Highest</span><b>' + T(maxT) + ', ' + f1(maxAlt) + '&deg;</b></div>' +
-    '<div><span>Sunset</span><b>' + T(ev[-0.833].down) + '</b></div>' +
-    '<div><span>Golden hour (evening)</span><b>' + range(ev[6].down, ev[-4].down) + '</b></div>' +
-    '<div><span>Blue hour (evening)</span><b>' + range(ev[-4].down, ev[-6].down) + '</b></div>' +
-    '<div><span>Daylight</span><b>' + (len == null ? '–' : Math.floor(len / 60) + ' h ' + (len % 60) + ' min') + '</b></div>' +
-    '</div>' + (maxAlt < 6 ? '<p class="note">The sun stays below 6&deg; all day: golden light all day.</p>' : '') +
-    '<p class="note">Computed on the phone for the selected point; times in ' + esc(tz) + '.</p>';
+  const cell = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
+  el.innerHTML = '<div class="kick"><svg class="ico"><use href="#i-sun"/></svg><span>' + L.sunK + '</span></div><h2 id="sun-h">' + esc(L.sunOn(dayLabel(d.t, tz))) + '</h2><div class="suntimes">' +
+    cell(L.blueAm, range(ev[-6].up, ev[-4].up)) + cell(L.goldAm, range(ev[-4].up, ev[6].up)) + cell(L.sunrise, T(ev[-0.833].up)) +
+    cell(L.highest, T(maxT) + ', ' + f1(maxAlt) + '°') + cell(L.sunset, T(ev[-0.833].down)) +
+    cell(L.goldPm, range(ev[6].down, ev[-4].down)) + cell(L.bluePm, range(ev[-4].down, ev[-6].down)) +
+    cell(L.daylight, len == null ? '–' : L.hmin(Math.floor(len / 60), len % 60)) + '</div>' +
+    (maxAlt < 6 ? '<p class="note">' + L.lowSun + '</p>' : '') + '<p class="note">' + esc(L.computed(tz)) + '</p>';
+  return {ev, label: dayLabel(d.t, tz)};
+}
+
+function windowRows(hd, a, b) { return (!hd || a == null || b == null) ? [] : hd.hours.filter(h => h.t + 1800000 > a && h.t - 1800000 < b); }
+function worst(rows) { if (!rows.length) return undefined; if (rows.some(h => h.a.level == null)) return null; return Math.max(...rows.map(h => h.a.level)); }
+function renderGuide(hd, tz, sun) {
+  const G = L.g, el = $('guide');
+  let wins;
+  if (sun && hd) {
+    const e = sun.ev, T = ms => ms == null ? '–' : hm(ms, tz);
+    const W = [[G.blue + ', ' + G.am, 'blue', e[-6].up, e[-4].up], [G.golden + ', ' + G.am, 'golden', e[-4].up, e[6].up],
+      [G.golden + ', ' + G.pm, 'golden', e[6].down, e[-4].down], [G.blue + ', ' + G.pm, 'blue', e[-4].down, e[-6].down]];
+    wins = '<div class="win">' + W.map(([n, c, a, b]) => {
+      const lv = worst(windowRows(hd, a, b));
+      return '<span class="ph ph-' + c + '">' + esc(n) + '</span><span class="mono">' + (a == null || b == null ? '–' : T(a) + '–' + T(b)) + '</span>' +
+        (lv === undefined ? '<span class="muted small">' + G.none + '</span>' : badge(lv));
+    }).join('') + '</div>';
+  } else wins = '<p class="muted small">' + G.noWin + '</p>';
+  let set = '<p class="muted small">' + G.setNo + '</p>', setH = G.setH('…');
+  if (hd && state.idx != null) {
+    const h = hd.hours[state.idx], x = exposure(h, state.fps);
+    setH = G.setH(dayLabel(h.t, h.tz) + ', ' + hm(h.t, h.tz) + ', ' + droneName(DRONE));
+    set = '<ol>' + G.set(x, DRONE, state.fps).map(t => '<li>' + t + '</li>').join('') + '</ol><p class="note">' + G.est + '</p>';
+  }
+  el.innerHTML = '<div class="kick"><svg class="ico"><use href="#i-camera"/></svg><span>' + G.k + '</span></div>' +
+    '<h2 id="guide-h">' + esc(G.winH(sun ? sun.label : '')) + '</h2>' + wins +
+    '<h3>' + esc(setH) + ' <span class="est">' + L.estimate + '</span></h3>' + set +
+    '<h3>' + G.whenH + '</h3><ul>' + G.when.map(t => '<li>' + t + '</li>').join('') + '</ul>' +
+    '<h3>' + G.whatH + '</h3><ul>' + G.what.map(t => '<li>' + t + '</li>').join('') + '</ul>';
 }
 
 /* ---------- map (OpenStreetMap raster tiles, no library) ---------- */
@@ -593,21 +939,12 @@ const map = (() => {
   const yl = (y, z) => Math.atan(Math.sinh(Math.PI - 2 * Math.PI * y / ws(z))) / RAD;
   const size = () => ({w: el.clientWidth, h: el.clientHeight});
   const zi = () => Math.max(2, Math.min(19, Math.round(v.z)));
-  function toScreen(lat, lon) {
-    const z = zi(), sc = Math.pow(2, v.z - z), {w, h} = size();
-    return {x: (lx(lon, z) - lx(v.lon, z)) * sc + w / 2, y: (ly(lat, z) - ly(v.lat, z)) * sc + h / 2};
-  }
-  function toLatLon(px, py) {
-    const z = zi(), sc = Math.pow(2, v.z - z), {w, h} = size();
-    let lon = xl(lx(v.lon, z) + (px - w / 2) / sc, z);
-    lon = ((lon + 540) % 360) - 180;
-    return {lat: yl(ly(v.lat, z) + (py - h / 2) / sc, z), lon};
-  }
+  function toScreen(lat, lon) { const z = zi(), sc = Math.pow(2, v.z - z), {w, h} = size(); return {x: (lx(lon, z) - lx(v.lon, z)) * sc + w / 2, y: (ly(lat, z) - ly(v.lat, z)) * sc + h / 2}; }
+  function toLatLon(px, py) { const z = zi(), sc = Math.pow(2, v.z - z), {w, h} = size(); let lon = xl(lx(v.lon, z) + (px - w / 2) / sc, z); lon = ((lon + 540) % 360) - 180; return {lat: yl(ly(v.lat, z) + (py - h / 2) / sc, z), lon}; }
   function draw() {
     const z = zi(), sc = Math.pow(2, v.z - z), {w, h} = size();
     const cx = lx(v.lon, z), cy = ly(v.lat, z), n = Math.pow(2, z);
-    const x0 = cx - w / 2 / sc, y0 = cy - h / 2 / sc;
-    const used = new Set();
+    const x0 = cx - w / 2 / sc, y0 = cy - h / 2 / sc, used = new Set();
     for (let ty = Math.floor(y0 / TILE); ty <= Math.floor((y0 + h / sc) / TILE); ty++) {
       if (ty < 0 || ty >= n) continue;
       for (let tx = Math.floor(x0 / TILE); tx <= Math.floor((x0 + w / sc) / TILE); tx++) {
@@ -621,63 +958,43 @@ const map = (() => {
           tiles.set(key, img); layer.appendChild(img);
         }
         img.style.transform = 'translate(' + Math.floor((tx * TILE - x0) * sc) + 'px,' + Math.floor((ty * TILE - y0) * sc) + 'px) scale(' + ((TILE * sc + 1) / TILE) + ')';
-        img.style.transformOrigin = '0 0';
-        img.style.left = '0'; img.style.top = '0';
+        img.style.transformOrigin = '0 0'; img.style.left = '0'; img.style.top = '0';
       }
     }
     for (const [k, img] of tiles) if (!used.has(k)) { img.remove(); tiles.delete(k); }
     const m = toScreen(state.point.lat, state.point.lon);
-    marker.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)';
-    marker.style.left = '0'; marker.style.top = '0';
+    marker.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)'; marker.style.left = '0'; marker.style.top = '0';
   }
   function zoomAround(px, py, z) {
     z = Math.max(3, Math.min(18, z));
-    const ll = toLatLon(px, py);
-    v.z = z;
-    const s = toScreen(ll.lat, ll.lon);
-    const c = toLatLon(size().w / 2 + (s.x - px), size().h / 2 + (s.y - py));
-    v.lat = c.lat; v.lon = c.lon;
-    draw();
+    const ll = toLatLon(px, py); v.z = z;
+    const s = toScreen(ll.lat, ll.lon), c = toLatLon(size().w / 2 + (s.x - px), size().h / 2 + (s.y - py));
+    v.lat = c.lat; v.lon = c.lon; draw();
   }
-  function panBy(dx, dy) {
-    const c = toLatLon(size().w / 2 - dx, size().h / 2 - dy);
-    v.lat = Math.max(-85, Math.min(85, c.lat)); v.lon = c.lon;
-    draw();
-  }
+  function panBy(dx, dy) { const c = toLatLon(size().w / 2 - dx, size().h / 2 - dy); v.lat = Math.max(-85, Math.min(85, c.lat)); v.lon = c.lon; draw(); }
   const persist = () => save(LS.view, {lat: v.lat, lon: v.lon, z: Math.round(v.z)});
-
-  // pointer handling: drag, pinch, tap
-  const ptrs = new Map();
-  let gesture = null;
+  const ptrs = new Map(); let gesture = null;
   const at = e => { const r = el.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
   el.addEventListener('pointerdown', e => {
     if (e.target.closest('.mapbtns, .attr')) return;
     el.setPointerCapture(e.pointerId);
-    const q = at(e);
-    ptrs.set(e.pointerId, q);
+    const q = at(e); ptrs.set(e.pointerId, q);
     if (ptrs.size === 1) gesture = {type: 'drag', lx: q.x, ly: q.y, t: Date.now(), moved: 0, pinched: false};
     else if (ptrs.size === 2 && gesture) {
       const [a, b] = [...ptrs.values()];
-      gesture.pinched = true;
-      gesture.type = 'pinch';
-      gesture.d0 = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      gesture.z0 = v.z;
-      gesture.mx = (a.x + b.x) / 2; gesture.my = (a.y + b.y) / 2;
+      Object.assign(gesture, {pinched: true, type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: v.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2});
     }
   });
   el.addEventListener('pointermove', e => {
     if (!ptrs.has(e.pointerId) || !gesture) return;
-    const q = at(e);
-    ptrs.set(e.pointerId, q);
+    const q = at(e); ptrs.set(e.pointerId, q);
     if (gesture.type === 'drag' && ptrs.size === 1) {
       const dx = q.x - gesture.lx, dy = q.y - gesture.ly;
-      gesture.moved += Math.abs(dx) + Math.abs(dy);
-      gesture.lx = q.x; gesture.ly = q.y;
+      gesture.moved += Math.abs(dx) + Math.abs(dy); gesture.lx = q.x; gesture.ly = q.y;
       if (gesture.moved > 6) { el.classList.add('dragging'); panBy(dx, dy); }
     } else if (gesture.type === 'pinch' && ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      zoomAround(gesture.mx, gesture.my, gesture.z0 + Math.log2(d / gesture.d0));
+      zoomAround(gesture.mx, gesture.my, gesture.z0 + Math.log2((Math.hypot(a.x - b.x, a.y - b.y) || 1) / gesture.d0));
     }
   });
   const end = e => {
@@ -686,19 +1003,12 @@ const map = (() => {
     if (!gesture) return;
     if (ptrs.size === 0) {
       el.classList.remove('dragging');
-      if (gesture.type === 'pinch') { zoomAround(size().w / 2, size().h / 2, Math.round(v.z)); }
-      else if (e.type === 'pointerup' && gesture.moved <= 6 && !gesture.pinched && Date.now() - gesture.t < 600) {
-        const q = at(e), ll = toLatLon(q.x, q.y);
-        setPoint(ll.lat, ll.lon, false);
-      }
+      if (gesture.type === 'pinch') zoomAround(size().w / 2, size().h / 2, Math.round(v.z));
+      else if (e.type === 'pointerup' && gesture.moved <= 6 && !gesture.pinched && Date.now() - gesture.t < 600) { const q = at(e), ll = toLatLon(q.x, q.y); setPoint(ll.lat, ll.lon, false); }
       gesture = null; persist();
-    } else if (ptrs.size === 1 && gesture.type === 'pinch') {
-      const [p] = [...ptrs.values()];
-      gesture = {type: 'drag', lx: p.x, ly: p.y, moved: 99, pinched: true, t: 0};
-    }
+    } else if (ptrs.size === 1 && gesture.type === 'pinch') { const [p] = [...ptrs.values()]; gesture = {type: 'drag', lx: p.x, ly: p.y, moved: 99, pinched: true, t: 0}; }
   };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('wheel', e => { e.preventDefault(); const q = at(e); zoomAround(q.x, q.y, Math.round(v.z) + (e.deltaY < 0 ? 1 : -1)); persist(); }, {passive: false});
   el.addEventListener('dblclick', e => e.preventDefault());
   $('z-in').addEventListener('click', () => { zoomAround(size().w / 2, size().h / 2, Math.round(v.z) + 1); persist(); });
@@ -710,49 +1020,47 @@ const map = (() => {
 
 /* ---------- actions ---------- */
 function setPoint(lat, lon, centre) {
-  if (!isNum(lat) || !isNum(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) { showError('Coordinates out of range.'); return; }
+  if (!isNum(lat) || !isNum(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) { showError(L.eRange); return; }
   state.point = {lat: Math.round(lat * 10000) / 10000, lon: Math.round(lon * 10000) / 10000};
   save(LS.point, state.point);
   $('coord-in').value = state.point.lat + ', ' + state.point.lon;
   state.idx = null;
   if (centre) map.centre(state.point.lat, state.point.lon); else map.draw();
-  renderAll();
-  loadForecast();
+  renderAll(); loadForecast();
 }
-
 $('btn-locate').addEventListener('click', () => {
-  if (!('geolocation' in navigator)) { showError('This browser has no location service. Tap the map instead.'); return; }
-  const b = $('btn-locate'); b.disabled = true; b.textContent = 'Locating…';
+  if (!('geolocation' in navigator)) { showError(L.eNoGeo); return; }
+  const b = $('btn-locate'); b.disabled = true; b.textContent = L.locating;
   navigator.geolocation.getCurrentPosition(pos => {
-    b.disabled = false; b.textContent = 'Use my location';
-    setPoint(pos.coords.latitude, pos.coords.longitude, true);
+    b.disabled = false; b.textContent = L.locate; setPoint(pos.coords.latitude, pos.coords.longitude, true);
   }, err => {
-    b.disabled = false; b.textContent = 'Use my location';
+    b.disabled = false; b.textContent = L.locate;
     console.error('[shotcast] geolocation', err);
-    showError(err.code === 1 ? 'Location permission denied. Allow it in Settings, or tap the map.' : 'Could not get your location (' + err.message + '). Tap the map instead.');
+    showError(err.code === 1 ? L.eDenied : L.eGeo(err.message));
   }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
 });
 $('btn-reload').addEventListener('click', loadForecast);
 $('coord-form').addEventListener('submit', e => {
   e.preventDefault();
   const m = $('coord-in').value.match(/(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)/);
-  if (!m) { showError('Type coordinates like 49.718, 19.603'); return; }
+  if (!m) { showError(L.eFmt); return; }
   setPoint(parseFloat(m[1].replace(',', '.')), parseFloat(m[2].replace(',', '.')), true);
 });
-$('days').addEventListener('click', e => {
-  const b = e.target.closest('[data-day]'); if (!b) return;
-  state.day = b.dataset.day; state.idx = null; renderAll();
-});
+$('days').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (!b) return; state.day = b.dataset.day; state.idx = null; renderAll(); });
 function pickRow(tr) { state.idx = +tr.dataset.i; renderAll(); const n = document.querySelector('#hours tr[data-i="' + state.idx + '"]'); if (n) n.focus(); }
 $('hours').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (tr) pickRow(tr); });
 $('hours').addEventListener('keydown', e => {
   const tr = e.target.closest('tr[data-i]'); if (!tr) return;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRow(tr); }
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault(); const n = e.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling;
-    if (n && n.dataset.i) pickRow(n);
-  }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = e.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (n && n.dataset.i) pickRow(n); }
 });
+function applyDrone() {
+  DRONE = DRONES[state.drone];
+  if (!DRONE.fps.includes(+state.fps)) { state.fps = DRONE.fps.includes(25) ? 25 : DRONE.fps[0]; save(LS.fps, state.fps); }
+}
+$('drone-sel').addEventListener('change', e => { state.drone = e.target.value; save(LS.drone, state.drone); applyDrone(); renderAll(); });
+$('lang').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b) return; state.lang = b.dataset.lang; save(LS.lang, state.lang); renderAll(); const n = document.querySelector('#lang [data-lang="' + state.lang + '"]'); if (n) n.focus(); });
+$('theme').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; state.theme = b.dataset.th; save(LS.theme, state.theme); renderAll(); const n = document.querySelector('#theme [data-th="' + state.theme + '"]'); if (n) n.focus(); });
 $('show-night').checked = state.night;
 $('show-night').addEventListener('change', e => { state.night = e.target.checked; save(LS.night, state.night); renderAll(); });
 $('detail').addEventListener('change', e => { if (e.target.id === 'fps') { state.fps = +e.target.value; save(LS.fps, state.fps); renderAll(); const s = $('fps'); if (s) s.focus(); } });
@@ -761,14 +1069,12 @@ window.addEventListener('offline', renderStatus);
 setInterval(renderStatus, 60000);
 
 /* ---------- start ---------- */
-$('ver').textContent = 'shotcast ' + APP_VERSION + ' · planning aid only';
+applyDrone();
 $('coord-in').value = state.point.lat + ', ' + state.point.lon;
 map.draw();
 renderAll();
 loadForecast();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(e => console.error('[shotcast] service worker', e));
-}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(e => console.error('[shotcast] service worker', e));
 </script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 /* shotcast service worker: keeps the app usable offline.
    The forecast itself is saved by the page (with its age); map tiles and the weather API are not cached here. */
-const CACHE = 'shotcast-2026-12-15.1';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+const CACHE = 'shotcast-2026-12-16.3';
+const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
+  './fonts/Inter-400.woff', './fonts/Inter-600.woff', './fonts/Inter-700.woff',
+  './fonts/JetBrainsMono-500.woff', './fonts/JetBrainsMono-600.woff', './fonts/Montserrat-700.woff'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
